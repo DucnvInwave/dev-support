@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { execute, findOnPath, exists } from '../tools.mjs';
 
 // Pin after the hardware PoC (tasks group 1). Until then the install command is unpinned.
@@ -6,6 +5,8 @@ export const PYTHON_MIN = [3, 9];
 export const PMD3_PIN = '';
 const CHECK_TIMEOUT = 15000;
 
+// Split on both separators: a settings path may use either style regardless of the host OS.
+const fileName = file => String(file).split(/[\\/]/).pop();
 const PYTHON_NAME = /^(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?$/i;
 export const validToolPath = value => typeof value === 'string' && value.length <= 2048 && !/[\r\n\0]/.test(value);
 
@@ -37,7 +38,7 @@ function displayCommand(candidate) {
 
 async function pythonCandidates(settings, platform, find) {
   const custom = settings.pmd3Path?.trim();
-  if (custom && PYTHON_NAME.test(path.basename(custom))) return [{ file: custom, args: /^py(\.exe)?$/i.test(path.basename(custom)) ? ['-3'] : [], display: null }];
+  if (custom && PYTHON_NAME.test(fileName(custom))) return [{ file: custom, args: /^py(\.exe)?$/i.test(fileName(custom)) ? ['-3'] : [], display: null }];
   const names = platform === 'win32' ? [['py', ['-3']], ['python', []], ['python3', []]] : [['python3', []], ['python', []]];
   const result = [];
   for (const [name, args] of names) { const file = await find(name); if (file) result.push({ file, args, display: name }); }
@@ -71,7 +72,7 @@ export async function checkIosTools(settings = {}, { platform = process.platform
     if (pmd3Version) invocation = { file: python.file, prefixArgs: [...python.args, '-m', 'pymobiledevice3'] };
   } else {
     // pipx-style installs ship their own Python; accept a working pymobiledevice3 executable.
-    const exe = custom && !PYTHON_NAME.test(path.basename(custom)) ? (await fileExists(custom) ? custom : null) : await find('pymobiledevice3');
+    const exe = custom && !PYTHON_NAME.test(fileName(custom)) ? (await fileExists(custom) ? custom : null) : await find('pymobiledevice3');
     const works = exe && await run(exe, ['--help'], { timeout: CHECK_TIMEOUT }).then(result => result.code === 0, () => false);
     if (works) {
       checks.push({ key: 'python', label: 'Python 3', status: 'pass', message: 'Dùng Python đi kèm pymobiledevice3 (ví dụ cài bằng pipx).' });
