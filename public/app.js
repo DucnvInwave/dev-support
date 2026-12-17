@@ -22,6 +22,7 @@ const views = {
   debug: ['Firebase DebugView', 'Firebase DebugView', 'Nhập mã ứng dụng, chọn điện thoại và bật theo dõi. Bạn có thể xem sự kiện trong Firebase DebugView.', 'bug'],
   symbols: ['Crashlytics Symbols', 'Crashlytics Symbols', 'Gửi file symbols lên Firebase Crashlytics để thông tin báo lỗi hiển thị đầy đủ, dễ kiểm tra.', 'upload'],
   monitor: ['Android Monitor', 'Android Monitor', 'Mở Android Monitor đã cài trên máy để theo dõi điện thoại đang kết nối.', 'monitor'],
+  perf: ['Đo hiệu năng', 'Đo hiệu năng', 'Đo CPU, bộ nhớ và FPS trên iPhone hoặc Android thật mà không cần mở Xcode. Lưu phiên và xuất CSV/JSON.', 'gauge'],
   json: ['JSON Formatter', 'JSON Formatter', 'Ba góc nhìn cho cùng một nội dung: JSON gốc, bản định dạng và thông tin dễ đọc.', 'code'],
   csv: ['CSV Viewer', 'CSV Viewer', 'Mở file CSV, tìm nội dung và sắp xếp dữ liệu trong một bảng rõ ràng.', 'table'],
   config: ['Config Editor', 'Config Editor', 'Sửa file cấu hình của Claude Code và Codex trên máy này. Định dạng được kiểm tra trước khi lưu.', 'sliders'],
@@ -74,7 +75,7 @@ function setupWebMode() {
   $('#runtime-location').textContent = 'Trong trình duyệt';
   $('#hero-start').innerHTML = `Mở JSON Formatter${icon('arrow')}`;
   $('#hero .hero-content>p').textContent = 'Đọc JSON và CSV ngay trong trình duyệt. Các công cụ Firebase và Android có trong bản local.';
-  for (const name of ['debug', 'symbols', 'monitor', 'config', 'rc']) {
+  for (const name of ['debug', 'symbols', 'monitor', 'config', 'rc', 'perf']) {
     const card = $(`[data-tool="${name}"]`);
     card.querySelector('.category-tag').textContent = 'Cần bản local';
   }
@@ -82,6 +83,8 @@ function setupWebMode() {
   $('#config-home').textContent = localOnlyMessage;
   $('#rc-gate-error').textContent = localOnlyMessage;
   $('#rc-enter').disabled = true;
+  $('#perf-status').textContent = localOnlyMessage; $('#perf-status').className = 'json-status warning';
+  $('#perf-view button, #perf-view input, #perf-view select, #perf-view textarea').forEach(control => { control.disabled = true; control.title = localOnlyMessage; });
   const localControls = '#debug-enable, #debug-disable, #upload-symbols, #open-monitor, #clear-history, #refresh-devices, #device-page-refresh, #device-select, #dropzone, #symbols-file, #monitor-elevated, #settings-form input, #settings-form button';
   $$(localControls).forEach(control => { control.disabled = true; control.title = localOnlyMessage; });
   $('#device-select').replaceChildren(new Option('Thiết bị có trong bản local', ''));
@@ -110,6 +113,16 @@ async function openRcSandbox() {
   }
 }
 
+let perfMonitor;
+function openPerfMonitor() {
+  if (webMode) return;
+  perfMonitor ||= import('./perf-ui.js').then(({ initPerfMonitor }) => initPerfMonitor({ api, toast, copy, ensureLocalSession, store })).catch(error => {
+    perfMonitor = null;
+    $('#perf-status').textContent = 'Chưa nạp được công cụ đo hiệu năng. Hãy khởi động lại Devkit rồi tải lại trang. (' + error.message + ')';
+    $('#perf-status').className = 'json-status error';
+  });
+  perfMonitor.then(monitor => { if (monitor && state.view === 'perf') monitor.show(); });
+}
 let csvViewer;
 function openCSVViewer() {
   if (csvViewer) return;
@@ -143,10 +156,12 @@ function navigate(view, scroll = true) {
   if (view === 'rc') openRcSandbox();
   if (view === 'config') configEditor.show();
   if (view === 'csv') openCSVViewer();
-  $('#console-panel').hidden = ['json', 'csv', 'config', 'rc'].includes(view) || !state.selectedJob;
+  $('#perf-view').hidden = view !== 'perf';
+  if (view === 'perf') openPerfMonitor(); else perfMonitor?.then(monitor => monitor?.hide());
+  $('#console-panel').hidden = ['json', 'csv', 'config', 'rc', 'perf'].includes(view) || !state.selectedJob;
   $('#devices-view').hidden = view !== 'devices';
   $('#settings-view').hidden = view !== 'settings';
-  $('#activity-layout').hidden = ['settings', 'devices', 'json', 'csv', 'config', 'rc'].includes(view) || (webMode && view !== 'history');
+  $('#activity-layout').hidden = ['settings', 'devices', 'json', 'csv', 'config', 'rc', 'perf'].includes(view) || (webMode && view !== 'history');
   $('#activity-layout').classList.toggle('history-mode', view === 'history');
   $('#environment-panel').hidden = webMode || view === 'history';
   $('#all-history').hidden = view === 'history';
@@ -165,6 +180,9 @@ function fillSettings() {
   $('#adb-path').value = state.settings.adbPath || '';
   $('#firebase-path').value = state.settings.firebasePath || '';
   $('#default-app-id').value = state.settings.appId || '';
+  $('#pmd3-path').value = state.settings.pmd3Path || '';
+  $('#perf-interval').value = state.settings.perf?.intervalMs ?? 1000;
+  $('#perf-reconnect').value = state.settings.perf?.reconnectTimeoutMs ?? 30000;
   $('#app-id').value = state.settings.appId || '1:528923424982:android:46195f809d709f94';
 }
 async function refreshStatus(showMessage = false) {
@@ -397,7 +415,7 @@ $('#settings-form').onsubmit = async event => {
   if (webMode) { toast(localOnlyMessage); return; }
   const button = $('#settings-form button[type="submit"]'); button.disabled = true;
   try {
-    state.settings = await api('/settings', { method: 'POST', body: JSON.stringify({ sdkRoot: $('#sdk-root').value.trim(), adbPath: $('#adb-path').value.trim(), firebasePath: $('#firebase-path').value.trim(), appId: $('#default-app-id').value.trim() }) });
+    state.settings = await api('/settings', { method: 'POST', body: JSON.stringify({ sdkRoot: $('#sdk-root').value.trim(), adbPath: $('#adb-path').value.trim(), firebasePath: $('#firebase-path').value.trim(), appId: $('#default-app-id').value.trim(), pmd3Path: $('#pmd3-path').value.trim(), perf: { intervalMs: Number($('#perf-interval').value), reconnectTimeoutMs: Number($('#perf-reconnect').value) } }) });
     fillSettings(); toast('Đã lưu cài đặt trên máy của bạn.'); await refreshStatus();
   } catch (error) { toast(error.message, true); }
   finally { button.disabled = false; }

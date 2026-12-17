@@ -47,7 +47,7 @@ test('local HTTP server serves the app and protects command endpoints', async t 
   assert.equal((await post('/api/settings', { sdkRoot: '', adbPath: '', firebasePath: '', appId: 'invalid' })).status, 400);
   const settings = { sdkRoot: 'C:/test SDK', adbPath: '', firebasePath: '', appId: '1:123:android:abc' };
   assert.equal((await post('/api/settings', settings)).status, 200);
-  assert.deepEqual((await fetch(base + '/api/session').then(r => r.json())).settings, settings);
+  assert.deepEqual((await fetch(base + '/api/session').then(r => r.json())).settings, { ...settings, pmd3Path: '', perf: { intervalMs: 1000, reconnectTimeoutMs: 30000 } });
   assert.deepEqual(await fetch(base + '/api/jobs').then(r => r.json()), []);
   // A fake CLI exercises the complete ZIP upload path without contacting Firebase.
   const fakeCLI = path.join(temp, 'fake firebase.cjs');

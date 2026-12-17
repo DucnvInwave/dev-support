@@ -8,6 +8,8 @@ import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { listConfigFiles, readConfigFile, saveConfigFile, latestBackup, ConfigConflictError, MAX_CONFIG_BYTES } from './config-files.mjs';
+import { createPerfService, perfConfig } from './perf/index.mjs';
+import { validToolPath } from './perf/ios-tools.mjs';
 import { APP_ID, resolveTools, execute, inspectJava, parseDevices, debugArgs, firebaseInvocation, launchMacMonitor, stopCommands, validateZip, validSerial, validAppId } from './tools.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -23,7 +25,10 @@ export const ready = new Promise((resolve, reject) => { resolveReady = resolve; 
 ready.catch(() => {});
 const desktopInstance = /^[a-f0-9]{32}$/.test(process.env.DEVKIT_DESKTOP_INSTANCE || '') ? process.env.DEVKIT_DESKTOP_INSTANCE : '';
 const readJSON = async (file, fallback) => { try { return JSON.parse(await readFile(path.join(local, file), 'utf8')); } catch { return fallback; } };
-let settings = await readJSON('settings.json', { sdkRoot: '', adbPath: '', firebasePath: '', appId: APP_ID });
+let settings = { sdkRoot: '', adbPath: '', firebasePath: '', appId: APP_ID, pmd3Path: '', ...await readJSON('settings.json', {}) };
+settings.perf = perfConfig(settings);
+const appVersion = await readFile(path.join(root, 'package.json'), 'utf8').then(text => JSON.parse(text).version, () => '');
+const perf = await createPerfService({ dataDir: local, getSettings: () => settings, appVersion });
 const jobs = (await readJSON('history.json', [])).map(job => ['running', 'queued'].includes(job.status) ? { ...job, status: 'error', output: `${job.output || ''}\nServer đã dừng trước khi xác nhận kết quả.` } : job);
 const saveHistory = () => writeFile(path.join(local, 'history.json'), JSON.stringify(jobs.slice(0, 100), null, 2));
 let saveQueue = Promise.resolve();
@@ -107,7 +112,13 @@ const server = http.createServer(async (req, res) => {
         const input = await body(req);
         for (const key of ['sdkRoot', 'adbPath', 'firebasePath']) if (typeof input[key] !== 'string' || input[key].length > 2048 || /[\r\n\0]/.test(input[key])) throw new Error('Đường dẫn không hợp lệ.');
         if (!validAppId(input.appId)) throw new Error('Firebase App ID Android không hợp lệ.');
-        settings = { sdkRoot: input.sdkRoot.trim(), adbPath: input.adbPath.trim(), firebasePath: input.firebasePath.trim(), appId: input.appId };
+        // Older clients do not send the performance fields; keep the saved values then.
+        if (input.pmd3Path !== undefined && !validToolPath(input.pmd3Path)) throw new Error('Đường dẫn pymobiledevice3 / Python không hợp lệ.');
+        const perfInput = input.perf === undefined ? settings.perf : input.perf;
+        if (typeof perfInput !== 'object' || perfInput === null) throw new Error('Cài đặt đo hiệu năng không hợp lệ.');
+        const perfSettings = perfConfig({ perf: perfInput });
+        for (const key of ['intervalMs', 'reconnectTimeoutMs']) if (perfInput[key] !== undefined && perfInput[key] !== perfSettings[key]) throw new Error(key === 'intervalMs' ? 'Chu kỳ lấy mẫu phải từ 500 đến 10000 ms.' : 'Thời gian chờ kết nối lại phải từ 5000 đến 120000 ms.');
+        settings = { sdkRoot: input.sdkRoot.trim(), adbPath: input.adbPath.trim(), firebasePath: input.firebasePath.trim(), appId: input.appId, pmd3Path: (input.pmd3Path ?? settings.pmd3Path).trim(), perf: perfSettings };
         await writeFile(path.join(local, 'settings.json'), JSON.stringify(settings, null, 2));
         return json(res, 200, settings);
       }
@@ -168,6 +179,7 @@ const server = http.createServer(async (req, res) => {
         }); return json(res, 202, job);
       }
       if (url.pathname.startsWith('/api/rc/')) return await proxyRc(req, res, url);
+      if (await perf.handle(req, res, url, { json, body })) return;
       if (req.method === 'DELETE' && url.pathname === '/api/jobs') {
         if (jobs.some(j => j.status === 'running')) throw new Error('Không thể xóa lịch sử khi có lệnh đang chạy.');
         jobs.length = 0; persist(); return json(res, 200, { ok: true });
@@ -175,7 +187,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'API không tồn tại.' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method không được hỗ trợ.' });
-    const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/json-tools.js': ['json-tools.js', 'text/javascript; charset=utf-8'], '/json-ui.js': ['json-ui.js', 'text/javascript; charset=utf-8'], '/csv-tools.js': ['csv-tools.js', 'text/javascript; charset=utf-8'], '/csv-ui.js': ['csv-ui.js', 'text/javascript; charset=utf-8'], '/toml-tools.js': ['toml-tools.js', 'text/javascript; charset=utf-8'], '/config-ui.js': ['config-ui.js', 'text/javascript; charset=utf-8'], '/code-editor.js': ['code-editor.js', 'text/javascript; charset=utf-8'], '/update-ui.js': ['update-ui.js', 'text/javascript; charset=utf-8'], '/rc-sandbox-ui.js': ['rc-sandbox-ui.js', 'text/javascript; charset=utf-8'], '/rc-sandbox-embed.css': ['rc-sandbox-embed.css', 'text/css; charset=utf-8'], '/rc-sandbox/markup.html': ['rc-sandbox/markup.html', 'text/html; charset=utf-8'], '/rc-sandbox/sandbox.js': ['rc-sandbox/sandbox.js', 'text/javascript; charset=utf-8'], '/rc-sandbox/sandbox.css': ['rc-sandbox/sandbox.css', 'text/css; charset=utf-8'], '/rc-sandbox/qrcode.js': ['rc-sandbox/qrcode.js', 'text/javascript; charset=utf-8'], '/favicon.svg': ['favicon.svg', 'image/svg+xml'] };
+    const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/json-tools.js': ['json-tools.js', 'text/javascript; charset=utf-8'], '/json-ui.js': ['json-ui.js', 'text/javascript; charset=utf-8'], '/csv-tools.js': ['csv-tools.js', 'text/javascript; charset=utf-8'], '/csv-ui.js': ['csv-ui.js', 'text/javascript; charset=utf-8'], '/toml-tools.js': ['toml-tools.js', 'text/javascript; charset=utf-8'], '/config-ui.js': ['config-ui.js', 'text/javascript; charset=utf-8'], '/code-editor.js': ['code-editor.js', 'text/javascript; charset=utf-8'], '/update-ui.js': ['update-ui.js', 'text/javascript; charset=utf-8'], '/perf-tools.js': ['perf-tools.js', 'text/javascript; charset=utf-8'], '/perf-ui.js': ['perf-ui.js', 'text/javascript; charset=utf-8'], '/rc-sandbox-ui.js': ['rc-sandbox-ui.js', 'text/javascript; charset=utf-8'], '/rc-sandbox-embed.css': ['rc-sandbox-embed.css', 'text/css; charset=utf-8'], '/rc-sandbox/markup.html': ['rc-sandbox/markup.html', 'text/html; charset=utf-8'], '/rc-sandbox/sandbox.js': ['rc-sandbox/sandbox.js', 'text/javascript; charset=utf-8'], '/rc-sandbox/sandbox.css': ['rc-sandbox/sandbox.css', 'text/css; charset=utf-8'], '/rc-sandbox/qrcode.js': ['rc-sandbox/qrcode.js', 'text/javascript; charset=utf-8'], '/favicon.svg': ['favicon.svg', 'image/svg+xml'] };
     const asset = assets[url.pathname]; if (!asset) return json(res, 404, { error: 'Không tìm thấy trang.' });
     res.writeHead(200, { 'Content-Type': asset[1], 'Cache-Control': 'no-cache', 'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" });
     res.end(req.method === 'HEAD' ? undefined : await readFile(path.join(root, 'public', asset[0])));
@@ -204,6 +216,8 @@ export function stopServer() {
   stopPromise = (async () => {
     const closed = new Promise(resolve => server.close(resolve));
     server.closeAllConnections();
+    // Save the running performance session before its collector processes are killed.
+    await perf.stop('SHUTDOWN').catch(console.error);
     await stopCommands();
     await Promise.allSettled([...runningTasks]);
     await saveQueue.catch(() => {});

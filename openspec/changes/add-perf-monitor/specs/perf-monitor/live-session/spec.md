@@ -1,0 +1,76 @@
+# Spec Delta
+
+## Purpose
+
+Quản lý vòng đời một phiên đo hiệu năng trên thiết bị thật, từ lúc Start tới Stop: thu mẫu từng metric, xử lý mất kết nối và đổi process, đánh dấu sự kiện, và hiển thị dashboard realtime trung thực.
+
+## ADDED Requirements
+
+### Requirement: Một phiên đo tại một thời điểm
+Hệ thống SHALL chỉ cho phép một phiên đo đang chạy (một thiết bị, một app). Yêu cầu Start khi đã có phiên đang chạy SHALL bị từ chối kèm thông báo.
+
+#### Scenario: Start phiên thứ hai
+- **WHEN** một phiên đang ghi và người dùng gửi yêu cầu Start khác
+- **THEN** hệ thống từ chối với thông báo "Một phiên đo đang chạy" và phiên hiện tại không bị ảnh hưởng
+
+### Requirement: Thu mẫu metric có timestamp riêng
+Trong phiên đo, hệ thống SHALL thu `process.cpu` và bộ nhớ của process theo chu kỳ đã cấu hình (mặc định 1 giây), cùng FPS theo chu kỳ của nguồn nếu được hỗ trợ. Mỗi mẫu SHALL có số thứ tự tăng dần trong phiên, thời gian trôi qua tính bằng đồng hồ monotonic, timestamp UTC, metric key, scope, PID, giá trị, đơn vị, chất lượng và nguồn. Các metric SHALL NOT được ghép bằng cách giả định cùng timestamp.
+
+#### Scenario: Mẫu CPU và bộ nhớ đầu tiên
+- **WHEN** phiên iOS bắt đầu với chu kỳ 1000 ms
+- **THEN** trong vòng 3 giây dashboard nhận được ít nhất một mẫu `process.cpu` (đơn vị percent, kèm nhãn quy ước CPU gốc) và một mẫu `process.memory.footprint` (giá trị gốc là bytes, hiển thị MiB = bytes/1048576)
+
+#### Scenario: Giá trị không hợp lệ từ nguồn
+- **WHEN** công cụ đo trả về dòng sai định dạng, giá trị NaN/Infinity hoặc thiếu trường bắt buộc
+- **THEN** dòng đó bị bỏ, sự kiện cảnh báo được ghi vào phiên, và không có mẫu 0 nào được tạo thay thế
+
+### Requirement: Gap và trạng thái stale khi mất dữ liệu
+Khi một luồng metric ngừng gửi dữ liệu quá 3 chu kỳ hoặc thiết bị mất kết nối, hệ thống SHALL ghi sự kiện gap, chuyển phiên sang trạng thái Degraded và đánh dấu metric là stale trên UI trong vòng 3 giây. Hệ thống SHALL NOT nội suy hoặc ghi 0 cho khoảng mất dữ liệu, và SHALL kết thúc phiên nếu không khôi phục được trong thời gian chờ reconnect (mặc định 30 giây, cấu hình được).
+
+#### Scenario: Rút cáp USB rồi cắm lại trong 30 giây
+- **WHEN** đang ghi thì rút cáp, sau 10 giây cắm lại và cùng process vẫn chạy
+- **THEN** phiên có sự kiện gap với lý do `DEVICE_DISCONNECTED`, UI hiện stale trong lúc mất kết nối, rồi tiếp tục ghi khi dữ liệu trở lại
+
+#### Scenario: Không khôi phục được
+- **WHEN** thiết bị mất kết nối lâu hơn thời gian chờ reconnect
+- **THEN** phiên được kết thúc với trạng thái `interrupted`, các mẫu đã thu vẫn được lưu
+
+### Requirement: Kết thúc phiên khi process thay đổi
+Nếu app thoát hoặc PID của bundle ID thay đổi trong lúc ghi, hệ thống SHALL kết thúc phiên hiện tại (sự kiện `PID_CHANGED` hoặc app exited) và yêu cầu người dùng Start lại. Hệ thống SHALL NOT nối dữ liệu của process mới vào phiên cũ.
+
+#### Scenario: Game bị crash và mở lại
+- **WHEN** đang ghi phiên với PID 123 thì app crash và được mở lại với PID 456
+- **THEN** phiên PID 123 kết thúc kèm sự kiện `PID_CHANGED`, không có mẫu nào của PID 456 nằm trong phiên đó
+
+### Requirement: Stop an toàn và idempotent
+Stop SHALL dừng mọi tiến trình con do phiên tạo ra, flush dữ liệu và chuyển phiên sang trạng thái kết thúc trong vòng 5 giây ở điều kiện bình thường. Gọi Stop nhiều lần SHALL cho cùng kết quả. Khi Devkit tắt, phiên đang chạy SHALL được dừng và lưu như khi gọi Stop. Hệ thống SHALL NOT dừng tiến trình không do Devkit tạo (ví dụ tunnel của Xcode).
+
+#### Scenario: Bấm Stop hai lần
+- **WHEN** người dùng bấm Stop rồi bấm Stop lần nữa
+- **THEN** lần thứ hai trả về phiên đã kết thúc như lần đầu, không báo lỗi và không tạo dữ liệu trùng
+
+#### Scenario: Đóng Devkit khi đang ghi
+- **WHEN** người dùng thoát ứng dụng Devkit trong lúc phiên đang ghi
+- **THEN** tiến trình đo bị dừng, dữ liệu đã thu được lưu và phiên có trạng thái kết thúc hợp lệ
+
+### Requirement: Marker thủ công
+Trong phiên đang ghi, người dùng SHALL thêm được marker tại thời điểm hiện tại, chọn từ danh sách gợi ý (Start Gameplay, Load Scene, Show Ads, Return Home, Background) hoặc nhập Custom tối đa 100 ký tự. Marker SHALL được lưu thành sự kiện với thời gian trôi qua của phiên và hiển thị trên biểu đồ.
+
+#### Scenario: Thêm marker Show Ads
+- **WHEN** người dùng bấm Add Marker và chọn "Show Ads" ở giây 42
+- **THEN** phiên có sự kiện marker "Show Ads" tại khoảng 42 giây và biểu đồ hiện vạch đánh dấu tương ứng
+
+#### Scenario: Marker khi không có phiên
+- **WHEN** gửi yêu cầu thêm marker khi không có phiên đang ghi
+- **THEN** hệ thống từ chối và không ghi sự kiện
+
+### Requirement: Dashboard realtime trung thực
+Màn hình đo SHALL hiển thị thẻ cho từng metric (hiện tại, trung bình, đỉnh, chất lượng), biểu đồ đường giữ 60–300 giây gần nhất cập nhật khoảng 1 lần/giây, đồng hồ thời gian phiên và trạng thái phiên. Màu theo metric SHALL ổn định, kèm chú thích và trạng thái dạng chữ. Khi dữ liệu stale, giá trị cuối SHALL NOT hiển thị như giá trị live.
+
+#### Scenario: Metric bị stale
+- **WHEN** luồng bộ nhớ không có mẫu mới trong hơn 3 chu kỳ
+- **THEN** thẻ bộ nhớ hiển thị nhãn "Mất dữ liệu" và giá trị cuối được làm mờ/ghi rõ thời điểm, biểu đồ có khoảng trống thay vì nối đường
+
+#### Scenario: FPS ở chế độ display
+- **WHEN** đang hiển thị `display.fps` trên iOS
+- **THEN** thẻ FPS ghi rõ đây là FPS của màn hình (display), không khẳng định là FPS riêng của app

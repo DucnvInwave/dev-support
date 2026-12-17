@@ -22,7 +22,8 @@ const timer=setTimeout(()=>child.kill(),90000);
 const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve)}).finally(()=>clearTimeout(timer));
 let report; try{report=JSON.parse(await readFile(path.join(home,'electron-smoke.json'),'utf8'))}catch{throw new Error('Missing Electron smoke report. '+output)}
 assert.equal(code,0,output+'\n'+JSON.stringify(report)); assert.equal(report.ok,true,JSON.stringify(report));
-assert.deepEqual(JSON.parse(await readFile(path.join(data,'settings.json'),'utf8')),settings);
+// Saving settings also stores the performance monitor defaults.
+assert.deepEqual(JSON.parse(await readFile(path.join(data,'settings.json'),'utf8')),{...settings,pmd3Path:'',perf:{intervalMs:1000,reconnectTimeoutMs:30000}});
 assert.deepEqual(JSON.parse(await readFile(path.join(data,'history.json'),'utf8')),[]);
 let reachable=false;try{await fetch(report.url+'/api/health',{signal:AbortSignal.timeout(1500)});reachable=true}catch{}
 assert.equal(reachable,false,'Backend must stop when Electron exits');

@@ -106,6 +106,36 @@ Mở **RC Sandbox** từ menu để soạn thử condition và A/B test Remote C
 - Dùng chung dữ liệu với trang https://dancing-road.web.app. Trình duyệt chỉ gọi server Devkit; server chuyển tiếp `/api/rc/*` sang máy chủ QC. Không lưu mật khẩu trong mã nguồn.
 - Giao diện nằm trong `public/rc-sandbox/`, được chép từ trang QC bằng `npm run sync:rc` (đừng sửa tay các file đó). Biến môi trường `DEVKIT_RC_API` đổi máy chủ QC khi cần thử.
 
+## Đo hiệu năng (iOS & Android)
+
+Mở **Đo hiệu năng** từ menu hoặc trang Tổng quan. Công cụ đo CPU, bộ nhớ và FPS của game trên thiết bị thật qua cáp USB, không cần mở Xcode, không cần jailbreak. Các bước: chọn thiết bị → kiểm tra điều kiện → chọn ứng dụng đang chạy → **Bắt đầu đo** → thêm marker (Start Gameplay, Load Scene, Show Ads, Return Home, Background hoặc Custom) → **Dừng và lưu** → xem tóm tắt, xuất CSV/JSON.
+
+**Trạng thái hiện tại:** phần phiên đo, dashboard, lưu trữ, tóm tắt và xuất file đã hoàn thiện và được kiểm thử bằng dữ liệu mô phỏng. Kết nối iPhone thật qua pymobiledevice3 và adapter Android đang chờ bước kiểm chứng trên thiết bị thật (xem [docs/perf-monitor-poc.md](docs/perf-monitor-poc.md)). Hiện tại, với iOS Devkit mới kiểm tra được Python và pymobiledevice3 trên máy tính.
+
+**Yêu cầu cho iOS trên máy tính** (điện thoại không cần cài gì):
+
+- **Python 3.9 trở lên.** Devkit tự tìm `py -3` / `python` / `python3` (Windows) hoặc `python3` / `python` (macOS), bỏ qua lối tắt Microsoft Store giả. Nếu chưa có, màn hình thiết lập hiện hướng dẫn: Windows `winget install Python.Python.3.12` hoặc tải từ python.org và tick **Add python.exe to PATH**; macOS `brew install python`. Cài xong, thoát hẳn Devkit rồi mở lại để nhận PATH mới.
+- **pymobiledevice3**, cài bằng đúng Python đã phát hiện, ví dụ `py -3 -m pip install -U pymobiledevice3` (Windows) hoặc `python3 -m pip install -U pymobiledevice3` (macOS). Bản cài bằng `pipx` cũng được nhận. Có thể chỉ định đường dẫn python hoặc pymobiledevice3 trong **Cài đặt**.
+- Windows cần driver Apple Mobile Device (cài iTunes hoặc Apple Devices). iPhone phải được **Tin cậy** máy tính và bật **Developer Mode**. iOS 17+ cần tunnel cho developer services; lệnh tunnel có thể cần quyền admin nên người dùng tự chạy. Devkit không tự chạy sudo/UAC, không tự Trust thiết bị.
+- Bản TestFlight/App Store có thể không cho đo một số metric; Devkit báo từng metric là Hỗ trợ / Không hỗ trợ / Chưa xác định, metric không đo được hiện N/A kèm lý do (không hiện 0).
+
+**Ý nghĩa số liệu:**
+
+- `process.cpu`: CPU của process, giữ nhãn quy ước gốc của nguồn. Không so sánh CPU giữa hai nguồn khác quy ước.
+- `process.memory.footprint` (iOS) và `process.memory.pss` (Android) là hai định nghĩa khác nhau, không so sánh trực tiếp. Hiển thị MiB = bytes / 1048576, file xuất giữ bytes gốc.
+- `display.fps` là FPS của màn hình, không khẳng định là FPS riêng của game, nhất là khi đang hiện quảng cáo hoặc app ở nền.
+- Mỗi metric có timestamp riêng. Khi mất kết nối, Devkit ghi sự kiện gap, đánh dấu "Mất dữ liệu" trong ≤ 3 giây, không nội suy và không ghi 0. Không khôi phục trong thời gian chờ (mặc định 30 giây) thì phiên kết thúc với trạng thái **Gián đoạn**. App thoát hoặc đổi PID thì phiên kết thúc, cần bắt đầu phiên mới.
+- Tóm tắt gồm số mẫu hợp lệ, coverage, min/trung bình/median/p95/max. p95 là percentile theo mẫu (khoảng 1 mẫu/giây), không phải percentile theo frame.
+
+**Lưu trữ và xuất file:** mỗi phiên là một thư mục trong `perf-sessions/` của thư mục dữ liệu Devkit (`.local/` khi chạy mã nguồn; trên bản Electron bấm **Mở thư mục dữ liệu** trong Cài đặt). Phiên đang ghi khi Devkit bị tắt đột ngột được đánh dấu **Gián đoạn** ở lần mở sau, giữ các mẫu đã ghi. CSV dạng long format (mỗi dòng một mẫu hoặc một sự kiện, UTF-8 có BOM để Excel đọc tiếng Việt), chống chèn công thức trong marker/ghi chú. JSON có `schemaVersion`, metadata, summary, events, samples. File xuất không chứa UDID/serial đầy đủ. Chu kỳ lấy mẫu (500–10000 ms) và thời gian chờ kết nối lại (5000–120000 ms) chỉnh trong **Cài đặt**.
+
+**Chế độ mô phỏng cho phát triển/QA:** chạy với biến môi trường `DEVKIT_PERF_MOCK=1` (thêm `gaps` để giả lập mất dữ liệu 8 giây mỗi phút) để có một thiết bị **Mô phỏng (mock)**. Dữ liệu mock luôn được gắn nhãn rõ và không xuất hiện khi chạy bình thường.
+
+```powershell
+$env:DEVKIT_PERF_MOCK = 'gaps'
+npm start
+```
+
 ## Dữ liệu và thực thi
 
 Server chỉ lắng nghe `127.0.0.1`; giao diện phải mở bằng `localhost` hoặc `127.0.0.1` với đúng port. Các API ghi dữ liệu có token phiên và kiểm tra origin/host. Backend chỉ cung cấp các thao tác cố định; input được kiểm tra và CLI nhận tham số riêng qua `spawn`, không có API thực thi shell tùy ý. Firebase CLI trên Windows được chạy qua Node entry point để giữ nguyên đường dẫn có dấu cách.
