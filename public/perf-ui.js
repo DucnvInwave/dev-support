@@ -4,7 +4,7 @@ import { renderTimeline } from './perf-chart.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const metricLabel = metric => METRIC_INFO[metric]?.label || metric;
-const metricClass = metric => /cpu/.test(metric) ? 'perf-metric-cpu' : /memory/.test(metric) ? 'perf-metric-memory' : /fps/.test(metric) ? 'perf-metric-fps' : /^gpu\./.test(metric) ? 'perf-metric-gpu' : /temperature/.test(metric) ? 'perf-metric-temp' : /battery\.level/.test(metric) ? 'perf-metric-battery' : 'perf-metric-other';
+const metricClass = metric => /cpu/.test(metric) ? 'perf-metric-cpu' : /memory/.test(metric) ? 'perf-metric-memory' : /fps/.test(metric) ? 'perf-metric-fps' : /^gpu\./.test(metric) ? 'perf-metric-gpu' : /temperature|thermal/.test(metric) ? 'perf-metric-temp' : /battery\.level/.test(metric) ? 'perf-metric-battery' : 'perf-metric-other';
 const metricOrder = metric => { const index = Object.keys(METRIC_INFO).indexOf(metric); return index < 0 ? 99 : index; };
 const clock = ms => { const total = Math.max(0, Math.floor((ms || 0) / 1000)), h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60; return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 2, '0')}:${String(s).padStart(2, '0')}`; };
 const dateTime = value => value ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
@@ -26,6 +26,7 @@ function eventText(event) {
     case 'process.exited': return ['Ứng dụng đã thoát', 'gap'];
     case 'sample.invalid': return [`Bỏ qua dữ liệu lỗi từ ${metric}`, 'gap'];
     case 'stream.error': return [`Lỗi luồng ${metric}: ${event.message || event.reason}`, 'gap'];
+    case 'surface.layer': return [event.ad ? `Quảng cáo đang che game: FPS lúc này là của quảng cáo (${event.label})` : `Đang đo khung hình của ${event.label}`, event.ad ? 'gap' : ''];
     case 'battery.charging': return [event.charging ? 'Thiết bị đang sạc pin' : 'Thiết bị không sạc (chạy bằng pin)', ''];
     case 'session.start': return [`Bắt đầu đo (PID ${event.pid})`, ''];
     case 'session.end': return [`Kết thúc: ${END_REASON[event.reason] || event.reason}`, ''];
@@ -40,10 +41,11 @@ const LANES = {
   'process.memory.footprint': { label: 'Bộ nhớ (footprint)', unit: 'MB', floor: 10 },
   'process.memory.pss': { label: 'Bộ nhớ (PSS)', unit: 'MB', floor: 10 },
   'display.fps': { label: 'FPS màn hình', unit: 'FPS', floor: 60, note: 'toàn màn hình, không riêng app' },
-  'surface.fps': { label: 'FPS khung hình', unit: 'FPS', floor: 60 },
+  'surface.fps': { label: 'FPS khung hình', unit: 'FPS', floor: 60, note: 'layer app đang vẽ' },
   'gpu.utilization': { label: 'GPU', unit: '%', floor: 10, note: 'cả GPU, không riêng app' },
   'device.battery.temperature': { label: 'Nhiệt độ pin', unit: '°C', floor: 40, note: 'cập nhật chậm' },
   'device.battery.level': { label: 'Mức pin', unit: '%', floor: 100 },
+  'device.thermal.status': { label: 'Trạng thái nhiệt', unit: 'mức 0–6', floor: 6, note: 'từ mức 3 Android hạ hiệu năng' },
   'process.threads': { label: 'Số luồng', unit: 'luồng', floor: 10 }
 };
 /** Build timeline lanes from metric → raw points; bytes become MB (1 MB = 1,048,576 bytes). */
@@ -126,7 +128,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     Object.assign(state, { selected: { platform, id, device }, check: null, apps: [], process: null });
     renderPlatforms();
     $('#perf-device-panel').hidden = false; $('#perf-app-panel').hidden = true;
-    $('#perf-device-title').textContent = `${device.name || device.model} · ${entry.label} ${device.osVersion || ''} · ${device.shortId}`;
+    $('#perf-device-title').textContent = [device.name || device.model, device.osVersion?.startsWith(entry.label) ? device.osVersion : `${entry.label} ${device.osVersion || ''}`.trim(), device.shortId].filter(Boolean).join(' · ');
     $('#perf-conditions').innerHTML = '<p class="perf-empty">Đang kiểm tra thiết bị…</p>';
     $('#perf-capabilities tbody').innerHTML = '';
     updateStart();
@@ -249,7 +251,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     $('#perf-cards').innerHTML = metrics.map(([metric, item]) => {
       const unit = item.unit || METRIC_INFO[metric]?.unit;
       const value = item.count ? displayValue(metric, item.last, unit) : 'Chưa có dữ liệu';
-      const note = metric === 'display.fps' ? 'FPS của màn hình (display), không khẳng định là FPS riêng của game.' : metric === 'process.cpu' && item.label ? `Quy ước CPU gốc: ${item.label}` : '';
+      const note = metric === 'display.fps' ? 'FPS của màn hình (display), không khẳng định là FPS riêng của game.' : metric === 'surface.fps' ? 'FPS của layer app đang vẽ (game, hoặc quảng cáo khi quảng cáo che game). Xem sự kiện "Đang đo khung hình của …".' : metric === 'process.cpu' && item.label ? `Quy ước CPU gốc: ${item.label}` : '';
       return `<article class="perf-card ${metricClass(metric)}${item.stale ? ' stale' : ''}"><h3><span>${esc(metricLabel(metric))}</span>${item.stale ? '<span class="perf-stale-label">Mất dữ liệu</span>' : `<span>${esc(item.quality || '')}</span>`}</h3><strong class="perf-value">${esc(value)}</strong>${item.stale && item.count ? `<p class="perf-card-note">Giá trị cuối lúc ${clock(item.lastElapsedMs)}, không phải số live.</p>` : ''}<dl><dt>Trung bình</dt><dd>${esc(item.count ? displayValue(metric, item.mean, unit) : 'N/A')}</dd><dt>Đỉnh</dt><dd>${esc(item.count ? displayValue(metric, item.max, unit) : 'N/A')}</dd><dt>Số mẫu</dt><dd>${esc(item.count)}</dd></dl>${note ? `<p class="perf-card-note">${esc(note)}</p>` : ''}</article>`;
     }).join('') + unavailable.map(([metric, capability]) => `<article class="perf-card ${metricClass(metric)} stale"><h3><span>${esc(metricLabel(metric))}</span></h3><strong class="perf-value">N/A</strong><p class="perf-card-note">${esc(capability.reason || 'Thiết bị không hỗ trợ metric này.')}</p></article>`).join('');
     const windowMs = Number($('#perf-window').value) * 1000, to = Math.max(session.elapsedMs, windowMs), from = to - windowMs;

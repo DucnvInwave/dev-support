@@ -2,6 +2,7 @@ import path from 'node:path';
 import { createPerfStorage, validSessionId } from './storage.mjs';
 import { createPerfSessions, publicMeta, PERF_DEFAULTS } from './session.mjs';
 import { createIosAdapter } from './ios-adapter.mjs';
+import { createAndroidAdapter } from './android-adapter.mjs';
 import { createMockAdapter } from './mock-adapter.mjs';
 import { perfError, errorBody } from './errors.mjs';
 import { validSerial } from '../tools.mjs';
@@ -22,7 +23,7 @@ export function perfConfig(settings = {}) {
 
 /** Adapters available in this process. The mock exists only when DEVKIT_PERF_MOCK is set. */
 export function createAdapters({ getSettings, env = process.env }) {
-  const adapters = { ios: createIosAdapter({ getSettings }) };
+  const adapters = { ios: createIosAdapter({ getSettings }), android: createAndroidAdapter({ getSettings }) };
   if (env.DEVKIT_PERF_MOCK) adapters.mock = createMockAdapter({ gaps: /gaps/.test(env.DEVKIT_PERF_MOCK) });
   return adapters;
 }

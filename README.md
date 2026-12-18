@@ -123,7 +123,7 @@ Mở **RC Sandbox** từ menu để soạn thử condition và A/B test Remote C
 
 Mở **Check performance** trong nhóm **Analysis** ở menu bên trái (cùng nhóm với Android Monitor) hoặc từ trang Tổng quan. Công cụ đo CPU, bộ nhớ và FPS của game trên thiết bị thật qua cáp USB, không cần mở Xcode, không cần jailbreak. Các bước: chọn thiết bị → kiểm tra điều kiện → chọn ứng dụng đang chạy → **Bắt đầu đo** → thêm marker (Start Gameplay, Load Scene, Show Ads, Return Home, Background hoặc Custom) → **Dừng và lưu** → xem tóm tắt, xuất CSV/JSON.
 
-**Trạng thái hiện tại:** phần phiên đo, dashboard, lưu trữ, tóm tắt và xuất file đã hoàn thiện và được kiểm thử bằng dữ liệu mô phỏng. Kết nối iPhone thật qua pymobiledevice3 và adapter Android đang chờ bước kiểm chứng trên thiết bị thật (xem [docs/perf-monitor-poc.md](docs/perf-monitor-poc.md)). Hiện tại, với iOS Devkit mới kiểm tra được Python và pymobiledevice3 trên máy tính.
+**Trạng thái hiện tại:** đo được trên iOS (đã thử với iPad 10, iPadOS 17.4.1) và Android (đã thử với Redmi Note 11, Android 13) qua cáp USB, từ Windows. Kết quả thử trên máy thật ghi ở [docs/perf-monitor-poc.md](docs/perf-monitor-poc.md).
 
 **Yêu cầu cho iOS trên máy tính** (điện thoại không cần cài gì):
 
@@ -132,12 +132,25 @@ Mở **Check performance** trong nhóm **Analysis** ở menu bên trái (cùng n
 - Windows cần driver Apple Mobile Device (cài iTunes hoặc Apple Devices). iPhone phải được **Tin cậy** máy tính và bật **Developer Mode**. iOS 17+ cần tunnel cho developer services; lệnh tunnel có thể cần quyền admin nên người dùng tự chạy. Devkit không tự chạy sudo/UAC, không tự Trust thiết bị.
 - Bản TestFlight/App Store có thể không cho đo một số metric; Devkit báo từng metric là Hỗ trợ / Không hỗ trợ / Chưa xác định, metric không đo được hiện N/A kèm lý do (không hiện 0).
 
+**Yêu cầu cho Android:**
+
+- Chỉ cần **ADB** (Android SDK Platform-Tools, hoặc ADB đi kèm Android Studio / Unity). Devkit tự tìm như các công cụ Android khác; có thể chỉ đường dẫn trong **Cài đặt**. Điện thoại không cần root, không cần cài gì.
+- Bật **Tùy chọn nhà phát triển → Gỡ lỗi USB** và bấm **Cho phép** khi điện thoại hỏi. Máy Xiaomi/MIUI không cần bật "USB debugging (Security settings)".
+- Mở game trước rồi chọn ứng dụng trong Devkit. Danh sách ứng dụng hiện theo tên package (ví dụ `com.amanotes.pamadancingroad`).
+
 **Ý nghĩa số liệu:**
 
 - `process.cpu`: CPU của process, giữ nhãn quy ước gốc của nguồn. Không so sánh CPU giữa hai nguồn khác quy ước.
 - `process.memory.footprint` (iOS) và `process.memory.pss` (Android) là hai định nghĩa khác nhau, không so sánh trực tiếp. Hiển thị MiB = bytes / 1048576, file xuất giữ bytes gốc.
 - `display.fps` là FPS của màn hình, không khẳng định là FPS riêng của game, nhất là khi đang hiện quảng cáo hoặc app ở nền.
-- **Chỉ số phụ (iOS):**
+- **Android:**
+  - `process.cpu` tính từ `/proc` theo cùng quy ước với iOS (100% = 1 nhân, có thể vượt 100%).
+  - `process.memory.pss` đọc bằng `dumpsys meminfo --local` khoảng 2 giây một lần. Không dùng `dumpsys meminfo <pid>` thường, vì lệnh đó làm game đứng hình khoảng 0,2 giây mỗi lần đọc (đo trên Redmi Note 11: FPS tụt từ 60 xuống khoảng 40).
+  - `surface.fps` đếm khung hình thật của layer game qua SurfaceFlinger (Unity vẽ vào SurfaceView). Khi quảng cáo toàn màn hình che game, Devkit chuyển sang đo layer quảng cáo và ghi sự kiện **Quảng cáo đang che game** để bạn tách đoạn đó ra. App ở nền hoặc không vẽ gì thì FPS = 0.
+  - `gpu.utilization` chỉ có trên chip Qualcomm (GPU Adreno); máy khác báo Không hỗ trợ.
+  - `device.thermal.status`: trạng thái nhiệt của Android, từ 0 (bình thường) đến 6 (sắp tắt máy). Từ mức 3 hệ thống bắt đầu hạ hiệu năng.
+  - Nhiệt độ pin, mức pin, trạng thái sạc và số luồng có ý nghĩa như phía iOS.
+- **Chỉ số phụ (iOS, phần lớn cũng có trên Android):**
   - `gpu.utilization`: % sử dụng của cả GPU (Device Utilization), không riêng app. GPU thường xuyên ≥ 90% nghĩa là game có thể đang nghẽn ở phần đồ họa.
   - `device.battery.temperature`: nhiệt độ pin (°C), gần với nhiệt độ thân máy, cập nhật chậm (vài chục giây). Từ khoảng 40 °C iOS thường hạ xung và FPS dễ tụt. iOS không cho đọc nhiệt độ CPU/GPU hay trạng thái nhiệt qua cáp.
   - `device.battery.level` và sự kiện cắm/rút sạc: dùng để ước lượng pin tụt bao nhiêu mỗi giờ. Khi máy đang sạc qua cáp, con số này không phản ánh mức hao pin thật.

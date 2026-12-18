@@ -1,0 +1,78 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 1093207491 Realtime: 3190554911
+
+** MEMINFO in pid 18268 [com.amanotes.pamadancingroad] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    34999    32384     2520    45813    35884   116144   108604     7539
+  Dalvik Heap    26214    24580     1580    13386    26864    53845    29269    24576
+ Dalvik Other     8958     6344     2272     5800     9584                           
+        Stack     5088     4672      416     6292     5088                           
+       Ashmem      244      124        0        0      380                           
+      Gfx dev   115016   115016        0        0   115016                           
+    Other dev       10        0        8        0      312                           
+     .so mmap    34271     1440    28544     2863    59632                           
+    .jar mmap     2945        0      920        8    25248                           
+    .apk mmap    23084       72     6416      404    52980                           
+    .dex mmap    43065        0    42344       84    44472                           
+    .oat mmap      664        0      108        0    10672                           
+    .art mmap     5171     3888      632      361    14028                           
+   Other mmap     7825       32     7388        0     9444                           
+   EGL mtrack    41104    41104        0        0    41104                           
+    GL mtrack      576      576        0        0      576                           
+      Unknown   108816    93528    15276   218775   109140                           
+        TOTAL   751836   323760   108424   293786   560424   169989   137873    32115
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    29100                          40892
+         Native Heap:    32384                          35884
+                Code:    79932                         193772
+               Stack:     4672                           5088
+            Graphics:   156696                         156696
+       Private Other:   129400
+              System:   319652
+             Unknown:                                  128092
+ 
+           TOTAL PSS:   751836            TOTAL RSS:   560424       TOTAL SWAP PSS:   293786
+ 
+ Objects
+               Views:       31         ViewRootImpl:        1
+         AppContexts:       48           Activities:        2
+              Assets:       55        AssetManagers:        0
+       Local Binders:      202        Proxy Binders:       83
+       Parcel memory:      187         Parcel count:      476
+    Death Recipients:       17      OpenSSL Sockets:       46
+            WebViews:        6
+ 
+ SQL
+         MEMORY_USED:     4287
+  PAGECACHE_OVERFLOW:     2505          MALLOC_SIZE:     1257
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b)          cache  Dbname
+         4       32             78        90/67/8  /data/user/0/com.amanotes.pamadancingroad/no_backup/appmetrica/analytics/db/service_main.db
+         4       16             83        10/34/5  /data/user/0/com.amanotes.pamadancingroad/databases/track_manager_metrics_sdk.db
+         4       20             33        10/18/3  /data/user/0/com.amanotes.pamadancingroad/databases/traceback.kv.db.remoteconfig
+         4       24             43       87/148/4  /data/user/0/com.amanotes.pamadancingroad/databases/metrics-db
+         4        8                         0/0/0    (attached) temp
+         4      100            124       46/90/25  /data/user/0/com.amanotes.pamadancingroad/no_backup/androidx.work.workdb
+         4        8                         0/0/0    (attached) temp
+         4      100             44         5/22/4  /data/user/0/com.amanotes.pamadancingroad/no_backup/androidx.work.workdb (2)
+         4       36            113       80/68/13  /data/user/0/com.amanotes.pamadancingroad/no_backup/appmetrica/analytics/db/component_20799a27-fa80-4b36-b2db-0f8141f24180.db
+         4       92            124       57/47/24  /data/user/0/com.amanotes.pamadancingroad/databases/ttopensdk.db
+         4       56            124     465/158/20  /data/user/0/com.amanotes.pamadancingroad/databases/com.google.android.datatransport.events
+         4       36            124      107/65/20  /data/user/0/com.amanotes.pamadancingroad/no_backup/appmetrica/analytics/db/component_478cb909-6ad1-4e12-84cc-b3629a789f93.db
+         4       20             17         0/16/1  /data/user/0/com.amanotes.pamadancingroad/databases/npth_log.db
+         4       20             27         3/17/2  /data/user/0/com.amanotes.pamadancingroad/databases/traceback.kv.db
+         4       48            124       24/28/13  /data/user/0/com.amanotes.pamadancingroad/databases/bigo_ads_sdk.db
+         4       20            106       134/32/7  /data/user/0/com.amanotes.pamadancingroad/databases/pag_monitor.db
+         4       16             52         6/26/3  /data/user/0/com.amanotes.pamadancingroad/databases/track_manager_monitor.db
+         4      108             40         3/19/4  /data/user/0/com.amanotes.pamadancingroad/databases/mbridge.msdk.db
+         4       80             58         9/19/4  /data/user/0/com.amanotes.pamadancingroad/databases/component_data.db
+         4       36            111       66/66/13  /data/user/0/com.amanotes.pamadancingroad/no_backup/appmetrica/analytics/db/component_main.db
+         4       20             54        35/21/6  /data/user/0/com.amanotes.pamadancingroad/databases/traceback.kv.db.analytics
+         4       72            124       80/72/25  /data/user/0/com.amanotes.pamadancingroad/databases/com.im_11.2.0.db
+         4     1228             33       100/18/3  /data/user/0/com.amanotes.pamadancingroad/databases/traceback.kv.db.remotedb

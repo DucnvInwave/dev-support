@@ -1,0 +1,2 @@
+    versionCode=26121608 minSdk=24 targetSdk=36
+    versionName=3.4.4

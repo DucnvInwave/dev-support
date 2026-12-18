@@ -7,6 +7,9 @@ export const MARKER_PRESETS = ['Start Gameplay', 'Load Scene', 'Show Ads', 'Retu
 export const MAX_MARKER_LENGTH = 100;
 
 // Metric keys stay platform specific: values with different definitions are never merged.
+/** Android PowerManager thermal status 0..6. */
+export const THERMAL_STATUS = ['Bình thường', 'Hơi ấm', 'Ấm', 'Nóng', 'Rất nóng', 'Khẩn cấp', 'Sắp tắt máy'];
+
 export const METRIC_INFO = {
   'process.cpu': { label: 'CPU', short: 'CPU', scope: 'process', unit: 'percent', color: 'var(--perf-cpu)' },
   'process.memory.footprint': { label: 'Bộ nhớ (footprint)', short: 'RAM', scope: 'process', unit: 'bytes', color: 'var(--perf-memory)' },
@@ -16,6 +19,7 @@ export const METRIC_INFO = {
   'gpu.utilization': { label: 'GPU (toàn máy)', short: 'GPU', scope: 'device', unit: 'percent', color: 'var(--perf-gpu)' },
   'device.battery.temperature': { label: 'Nhiệt độ pin', short: 'Nhiệt độ pin', scope: 'device', unit: '°C', color: 'var(--perf-temp)' },
   'device.battery.level': { label: 'Mức pin', short: 'Pin', scope: 'device', unit: 'percent', color: 'var(--perf-battery)' },
+  'device.thermal.status': { label: 'Trạng thái nhiệt (Android)', short: 'Thermal', scope: 'device', unit: 'status', color: 'var(--perf-temp)' },
   'process.threads': { label: 'Số luồng (threads)', short: 'Threads', scope: 'process', unit: 'threads', color: 'var(--subtle)' }
 };
 
@@ -45,6 +49,7 @@ export function displayValue(metric, value, unit = METRIC_INFO[metric]?.unit) {
   if (unit === 'percent') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
   if (unit === 'frames/s') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} FPS`;
   if (unit === '°C') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} °C`;
+  if (unit === 'status') return THERMAL_STATUS[Math.round(value)] ? `${Math.round(value)} · ${THERMAL_STATUS[Math.round(value)]}` : String(value);
   if (unit === 'threads') return `${Math.round(value).toLocaleString('vi-VN')} luồng`;
   return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${unit}`;
 }
@@ -124,6 +129,11 @@ export function sessionInsights({ samples = [], durationMs = 0, events = [] }) {
     const low = fps.filter(item => item.value < 30).length / fps.length;
     if (low >= 0.01) result.push({ metric, kind: low >= 0.1 ? 'warning' : 'notice', text: `FPS dưới 30 trong ${number(low * 100)}% số mẫu (không tính lúc màn hình đứng yên).` });
   }
+  const thermal = series('device.thermal.status');
+  if (thermal.length) {
+    const max = Math.max(...thermal.map(item => item.value));
+    if (max >= 1) result.push({ metric: 'device.thermal.status', kind: max >= 3 ? 'warning' : 'notice', text: `Trạng thái nhiệt cao nhất: ${max} · ${THERMAL_STATUS[max] || ''}.${max >= 3 ? ' Từ mức 3 Android bắt đầu hạ hiệu năng, FPS dễ tụt.' : ''}` });
+  }
   const gpu = series('gpu.utilization');
   if (gpu.length >= 10) {
     const high = gpu.filter(item => item.value >= 90).length / gpu.length;
@@ -131,7 +141,9 @@ export function sessionInsights({ samples = [], durationMs = 0, events = [] }) {
   }
   return result;
 }
-export const metricCadence = (metric, cadenceMs) => metric === 'process.memory.pss' ? Math.max(cadenceMs, 2000) : cadenceMs;
+// PSS (Android) is expensive to read; battery and thermal state change slowly. All are read every ≥ 2 s.
+const SLOW_METRICS = new Set(['process.memory.pss', 'device.battery.temperature', 'device.battery.level', 'device.thermal.status']);
+export const metricCadence = (metric, cadenceMs) => SLOW_METRICS.has(metric) ? Math.max(cadenceMs, 2000) : cadenceMs;
 
 // ---- Export -------------------------------------------------------------
 
@@ -147,7 +159,7 @@ export function csvCell(value, userText = false) {
 export const CSV_COLUMNS = ['kind', 'seq', 'elapsed_ms', 'timestamp_utc', 'metric', 'scope', 'pid', 'value', 'unit', 'quality', 'source', 'event', 'label'];
 // CSV is read by people in a spreadsheet: memory goes out in MB (1 MB = 1,048,576 bytes, same as the
 // MB shown in the UI) and each unit names its metric. The JSON export keeps raw bytes.
-const CSV_UNITS = { percent: 'percent', bytes: 'MB', 'frames/s': 'frame/s', '°C': '°C', threads: 'count' };
+const CSV_UNITS = { percent: 'percent', bytes: 'MB', 'frames/s': 'frame/s', '°C': '°C', threads: 'count', status: 'level 0-6' };
 const csvUnit = (metric, unit) => CSV_UNITS[unit] ? `${CSV_UNITS[unit]} (${METRIC_INFO[metric]?.short || metric})` : unit;
 const csvValue = (value, unit) => unit === 'bytes' && Number.isFinite(value) ? Math.round(value / MiB * 100) / 100 : value;
 

@@ -1,0 +1,14 @@
+7387e04 ActivityRecordInputSink com.amanotes.pamadancingroad/.DRUnityPlayerActivity#76064
+ActivityRecord{48b0fed u0 com.amanotes.pamadancingroad/.DRUnityPlayerActivity} t868}#76063
+d5f105a com.amanotes.pamadancingroad/com.amanotes.pamadancingroad.DRUnityPlayerActivity#76065
+Background for SurfaceView[com.amanotes.pamadancingroad/com.amanotes.pamadancingroad.DRUnityPlayerActivity]#76070
+SurfaceView[com.amanotes.pamadancingroad/com.amanotes.pamadancingroad.DRUnityPlayerActivity]#76068
+SurfaceView[com.amanotes.pamadancingroad/com.amanotes.pamadancingroad.DRUnityPlayerActivity](BLAST)#76069
+com.amanotes.pamadancingroad/com.amanotes.pamadancingroad.DRUnityPlayerActivity#76066
+Bounds for - com.amanotes.pamadancingroad/com.amanotes.pamadancingroad.DRUnityPlayerActivity#76067
+Surface(name=3f56ffe StatusBar)/@0x5eada4d - animation-leash of insets_animation#76072
+3f56ffe StatusBar#75968
+StatusBar#75973
+Surface(name=516f924 NavigationBar0)/@0x8109902 - animation-leash of insets_animation#76073
+516f924 NavigationBar0#75964
+NavigationBar0#75969

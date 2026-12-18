@@ -98,9 +98,9 @@ test('a configured interpreter path takes priority over PATH', async () => {
   assert.equal(result.checks.find(check => check.key === 'pmd3').help.commands[0], `${custom} -m pip install -U pymobiledevice3`);
 });
 
-test('the mock adapter is registered only when DEVKIT_PERF_MOCK is set', () => {
+test('iOS and Android adapters are always registered; the mock only when DEVKIT_PERF_MOCK is set', () => {
   const getSettings = () => ({});
-  assert.deepEqual(Object.keys(createAdapters({ getSettings, env: {} })), ['ios']);
+  assert.deepEqual(Object.keys(createAdapters({ getSettings, env: {} })), ['ios', 'android']);
   assert.ok(createAdapters({ getSettings, env: { DEVKIT_PERF_MOCK: '1' } }).mock);
 });
 

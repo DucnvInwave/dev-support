@@ -90,3 +90,24 @@ Không dùng:
 - `developer dvt energy`: các trường `energy.*.cost` không có tài liệu, giá trị nhảy giữa -10 và 990 khi máy đứng yên.
 - `developer dvt condition`: dùng để giả lập trạng thái nhiệt, không đọc được trạng thái thật.
 - Nhiệt độ CPU/GPU: iOS không cung cấp qua USB.
+
+## Android (kiểm tra 18-12-2026)
+
+Windows, ADB 1.0.41, Redmi Note 11 (2201117TG, Android 13, Snapdragon 680), Dancing Road 3.4.4 (Unity). Fixture đã bỏ serial: `test/fixtures/perf/android/`.
+
+| Nguồn | Lệnh | Kết quả |
+|---|---|---|
+| CPU, số luồng | `/proc/<pid>/stat` + dòng đầu `/proc/stat` | Đọc được không cần root. CPU 65–183% (game dùng nhiều nhân) |
+| PSS | `dumpsys meminfo --local <pid>` | ~0,15 s mỗi lần đọc; 760–900 MB |
+| FPS | `dumpsys SurfaceFlinger --latency 'SurfaceView[<pkg>/<activity>](BLAST)#N'` | Khớp tính tay: 59,8–59,9 FPS khi chơi |
+| GPU | `/sys/class/kgsl/kgsl-3d0/gpubusy` | Đọc được (Adreno); 66–95% |
+| Nhiệt độ/mức pin, sạc | `dumpsys battery` | 28–36,5 °C, 27–28%, đang sạc |
+| Trạng thái nhiệt | `dumpsys thermalservice` | `Thermal Status: 0` |
+
+Phát hiện quan trọng:
+- **`dumpsys meminfo <pid>` (không có `--local`) làm game đứng hình 167–200 ms mỗi lần đọc.** Đọc mỗi 1,5 s trong lúc chơi: FPS dao động 36–42 ↔ 60. Với `--local`, FPS giữ 59,8–59,9 và không có khung hình trễ quá 34 ms.
+- Quảng cáo toàn màn hình (Unity Ads `FullScreenWebViewDisplay`, Pangle `TTFullScreenExpressVideoActivity`) chạy trong activity riêng; SurfaceView của game bị hủy. Adapter chọn lại layer đang vẽ và ghi sự kiện.
+- `dumpsys SurfaceFlinger --latency` với layer không còn tồn tại chỉ trả về dòng chu kỳ làm tươi màn hình.
+- MIUI chặn `input keyevent` qua ADB khi chưa bật "USB debugging (Security settings)"; Devkit không cần quyền này.
+
+Phiên 30 giây qua giao diện: CPU 34 mẫu, PSS 19 mẫu, FPS 34 mẫu, coverage 95–99%, Stop < 1 s. Chưa chạy: phiên 10 phút, rút/cắm cáp, app crash trên Android.

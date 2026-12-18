@@ -72,19 +72,19 @@
 
 ## 7. Adapter Android (sau iOS)
 
-- [ ] 7.1 Thu output thật (hoặc ghi "not run") của `/proc/<pid>/stat`, `/proc/stat`, `dumpsys meminfo <pkg>`, `dumpsys SurfaceFlinger --list`/`--latency` với Dancing Road, lưu fixtures đã xóa serial vào `test/fixtures/perf/android/`. Xác minh fixtures không chứa serial đầy đủ.
-- [ ] 7.2 Tạo `server/perf/android-adapter.mjs`:
+- [x] 7.1 Thu output thật (hoặc ghi "not run") của `/proc/<pid>/stat`, `/proc/stat`, `dumpsys meminfo <pkg>`, `dumpsys SurfaceFlinger --list`/`--latency` với Dancing Road, lưu fixtures đã xóa serial vào `test/fixtures/perf/android/`. Xác minh fixtures không chứa serial đầy đủ.
+- [x] 7.2 Tạo `server/perf/android-adapter.mjs`:
   - `listDevices`/`checkDevice` dùng ADB đang có (`unauthorized`/`offline` → hướng dẫn);
   - `listApps` (`pm list packages`), `resolveProcess` (`pidof`, từ chối khi nhiều PID).
 
   Xác minh bằng `test/perf-android.test.mjs` với fixtures.
-- [ ] 7.3 Thêm streams Android:
+- [x] 7.3 Thêm streams Android:
   - `process.cpu` từ delta `/proc`, kèm nhãn quy ước;
   - `process.memory.pss` (KB → bytes, chu kỳ ≥2s);
   - `surface.fps` qua SurfaceFlinger với capability `unknown`/N/A khi không đọc được layer.
 
   Xác minh bằng test parser và test session với adapter Android dùng fixtures.
-- [ ] 7.4 Cập nhật README phần Android (metric PSS khác footprint iOS, giới hạn FPS với Unity). Xác minh nội dung khớp capability trong adapter.
+- [x] 7.4 Cập nhật README phần Android (metric PSS khác footprint iOS, giới hạn FPS với Unity). Xác minh nội dung khớp capability trong adapter.
 
 ## 8. Kiểm tra tích hợp
 
@@ -96,3 +96,4 @@
 
 - [x] 9.1 iOS: thêm GPU (từ `dvt graphics`), nhiệt độ và mức pin (`diagnostics battery monitor`, kèm sự kiện cắm/rút sạc), số luồng (`sysmon -k threadCount`); chỉ số phụ không bắt buộc cho phiên. Xác minh: chạy adapter thật trên iPad 10 (iPadOS 17.4.1) 25 giây, đủ 7 chỉ số, 0 mẫu lỗi; test fixture `battery-monitor.jsonl`.
 - [x] 9.2 Làn biểu đồ, thẻ live, đơn vị CSV theo từng chỉ số và mục "Nhận xét nhanh" trong chi tiết phiên. Xác minh: test `sessionInsights`, ảnh chụp giao diện với dữ liệu mock.
+- [x] 9.3 Android: chỉ số phụ GPU (kgsl, chỉ Qualcomm), nhiệt độ/mức pin và sự kiện sạc (`dumpsys battery`), trạng thái nhiệt (`dumpsys thermalservice`), số luồng (`/proc`). PSS đọc bằng `dumpsys meminfo --local` để không làm game khựng. FPS tự chuyển sang layer đang vẽ và ghi sự kiện khi quảng cáo che game. Xác minh: `test/perf-android.test.mjs` (fixture thật + adb giả), phiên 30 giây qua giao diện trên Redmi Note 11 với Dancing Road.

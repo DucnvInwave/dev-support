@@ -96,3 +96,18 @@ Chi tiết phiên đo SHALL có mục "Nhận xét nhanh" tính từ các mẫu 
 #### Scenario: Máy nóng trong lúc chơi
 - **WHEN** nhiệt độ pin trong phiên lên tới 41 °C
 - **THEN** nhận xét được đánh dấu cảnh báo và nhắc rằng từ khoảng 40 °C iOS thường hạ xung
+
+### Requirement: Đo Android không làm game khựng
+Khi đo trên Android, hệ thống SHALL thu CPU (từ `/proc`, cùng quy ước % một nhân với iOS), bộ nhớ PSS, FPS của layer app qua SurfaceFlinger, và các chỉ số phụ có sẵn (GPU trên chip Qualcomm, nhiệt độ và mức pin, trạng thái nhiệt, số luồng). Hệ thống SHALL NOT dùng lệnh đo làm process game phải tự dump dữ liệu theo chu kỳ, vì việc đó làm game đứng hình và làm sai FPS.
+
+#### Scenario: Đọc bộ nhớ trong lúc chơi
+- **WHEN** phiên đo Android đang ghi PSS mỗi 2 giây trong lúc chơi game 60 FPS
+- **THEN** PSS được đọc bằng `dumpsys meminfo --local` và FPS không tụt theo chu kỳ đọc bộ nhớ
+
+#### Scenario: Quảng cáo che game
+- **WHEN** một quảng cáo toàn màn hình của SDK quảng cáo (Unity Ads, Pangle, AdMob, …) che game trong lúc đo
+- **THEN** FPS chuyển sang đo layer đang vẽ, danh sách sự kiện có "Quảng cáo đang che game" kèm tên activity, và khi quay lại game có sự kiện đo lại layer game
+
+#### Scenario: Máy không phải chip Qualcomm
+- **WHEN** điện thoại không cho đọc `/sys/class/kgsl/kgsl-3d0/gpubusy`
+- **THEN** GPU được báo "Không hỗ trợ" kèm lý do, các chỉ số khác vẫn đo bình thường

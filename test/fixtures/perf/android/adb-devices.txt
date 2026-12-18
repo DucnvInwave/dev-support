@@ -1,0 +1,3 @@
+List of devices attached
+0123456789ab               device product:spes_global model:2201117TG device:spes transport_id:2
+

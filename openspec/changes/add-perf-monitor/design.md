@@ -80,8 +80,8 @@ Metric key theo nền tảng, không ép cùng tên:
 | iOS | `process.memory.footprint` | bytes |
 | iOS | `display.fps` | |
 | Android | `process.cpu` | delta `/proc/<pid>/stat` so với `/proc/stat`, quy ước % của một core, ghi nhãn |
-| Android | `process.memory.pss` | `dumpsys meminfo <pkg>`, KB → bytes |
-| Android | `surface.fps` | `dumpsys SurfaceFlinger --latency` cho layer SurfaceView của app; capability `unknown` cho tới khi xác minh với Unity |
+| Android | `process.memory.pss` | `dumpsys meminfo --local <pid>`, KB → bytes. Bản không có `--local` bắt app tự dump và làm game đứng hình ~0,2 s mỗi lần đọc (đo trên Redmi Note 11) |
+| Android | `surface.fps` | `dumpsys SurfaceFlinger --latency` cho layer `SurfaceView[...](BLAST)` của app (đã xác minh với Unity, Android 13); khi quảng cáo che game thì đo layer đang vẽ và ghi sự kiện |
 
 ### D3. Live data: client poll 1 Hz thay vì SSE/WebSocket
 UI gọi `GET /api/perf/live?after=<seq>` mỗi giây và nhận các mẫu/sự kiện mới cùng trạng thái phiên. Server giữ ring buffer 300 giây trong bộ nhớ.
