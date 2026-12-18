@@ -10,7 +10,7 @@ test('README install command points at install.sh on main', () => {
   assert.ok(readme.includes(`curl -fsSL ${INSTALL_URL} | bash`), 'one-line install command');
   assert.ok(install.includes(INSTALL_URL), 'install.sh documents the same URL');
   assert.match(readme, /### Cài đặt trên macOS/);
-  for (const topic of ['macOS 13', '/Applications', '~/Applications', 'Gỡ cài đặt', 'Cài thủ công', 'Mức tin cậy', 'Chuyển từ bản 1.2.x']) assert.ok(readme.includes(topic), topic);
+  for (const topic of ['macOS 13', '/Applications', '~/Applications', 'Gỡ cài đặt', 'Cài thủ công', 'Mức tin cậy', 'Chuyển từ bản 1.2.6 trở về trước']) assert.ok(readme.includes(topic), topic);
 });
 
 test('every DEVKIT_* option in README is supported by install.sh', () => {

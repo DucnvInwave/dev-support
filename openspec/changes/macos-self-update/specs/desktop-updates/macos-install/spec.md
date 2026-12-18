@@ -98,10 +98,10 @@ README SHALL có mục hướng dẫn cài Devkit trên macOS, gồm:
 ### Requirement: README nêu rõ mức tin cậy và cách chuyển từ bản cũ
 README SHALL ghi rõ hai điểm:
 - **Mức tin cậy:** app chưa có Apple Developer ID/notarization; script gỡ quarantine và chỉ dựa vào HTTPS tới GitHub cùng checksum SHA-256.
-- **Chuyển từ bản cũ:** máy đang dùng bản ≤ 1.2.x cần cập nhật thủ công một lần cuối, hoặc chạy lệnh cài để lên bản tự cập nhật.
+- **Chuyển từ bản cũ:** máy đang dùng bản ≤ 1.2.6 cần cập nhật thủ công một lần cuối, hoặc chạy lệnh cài để lên bản tự cập nhật.
 
 #### Scenario: Người dùng bản cũ đọc README
-- **WHEN** người dùng Devkit 1.2.x trên Mac đọc mục cập nhật trong README
+- **WHEN** người dùng Devkit 1.2.6 trên Mac đọc mục cập nhật trong README
 - **THEN** họ biết phải làm gì để lần cập nhật sau không cần kéo thả nữa
 
 ### Requirement: Bản phát hành hỗ trợ tự cập nhật

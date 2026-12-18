@@ -61,7 +61,7 @@
 - [x] 5.4 Cập nhật mục "Kiểm tra cập nhật trong app" và thêm phần mức tin cậy theo spec "README nêu rõ mức tin cậy và cách chuyển từ bản cũ":
   - trên Mac, cập nhật giờ tự thay app và mở lại;
   - các trường hợp quay về cách thủ công và cách xử lý khi macOS chặn quyền App Management;
-  - bản ≤ 1.2.x cần cập nhật thủ công một lần cuối hoặc chạy lệnh cài;
+  - bản ≤ 1.2.6 cần cập nhật thủ công một lần cuối hoặc chạy lệnh cài;
   - app chưa notarize, có kiểm tra SHA-256.
 
   Xác minh: các đoạn này có trong README.
@@ -83,7 +83,7 @@
 
 ## 7. Kiểm tra tích hợp trên Mac thật
 
-- [ ] 7.1 Cập nhật thật từ bản đầu có tính năng (ví dụ 1.3.0) lên một bản thử (ví dụ 1.3.1-rc qua Release thử hoặc fork). Kiểm tra:
+- [ ] 7.1 Cập nhật thật từ bản đầu có tính năng (1.2.7) lên một bản thử (ví dụ 1.3.1-rc qua Release thử hoặc fork). Kiểm tra:
   - app tự đóng và mở lại đúng bản mới trong 60 giây;
   - settings, lịch sử và phiên đo còn nguyên;
   - không còn `.Devkit-old-*` hay `.Devkit-update-*`.

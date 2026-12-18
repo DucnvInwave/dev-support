@@ -19,7 +19,7 @@ Haze (https://github.com/aprius/Haze#install) cho thấy cách làm được v�
   - kiểm tra bản mới, khôi phục bản cũ nếu lỗi;
   - mở lại Devkit.
 - **Quay về cách thủ công khi không tự thay được.** Các trường hợp: app đang chạy từ DMG hoặc bị App Translocation, thư mục cài không ghi được, Release thiếu checksum, hoặc macOS chặn sửa app (quyền *App Management*). Khi đó Devkit mở file tải về như hiện nay, kèm lý do và hướng dẫn.
-- **README:** thêm mục "Cài đặt trên macOS" (lệnh cài một dòng, script làm gì, cài thủ công bằng DMG, gỡ cài đặt), cập nhật mục cập nhật trong app, nêu mức tin cậy và cách chuyển từ bản ≤ 1.2.x. Có test để lệnh trong README luôn khớp `install.sh`.
+- **README:** thêm mục "Cài đặt trên macOS" (lệnh cài một dòng, script làm gì, cài thủ công bằng DMG, gỡ cài đặt), cập nhật mục cập nhật trong app, nêu mức tin cậy và cách chuyển từ bản ≤ 1.2.6. Có test để lệnh trong README luôn khớp `install.sh`.
 - **CI:** thêm bước trên runner macOS chạy `install.sh` và script thay app với file `.zip` vừa build, để phát hiện lỗi trước khi phát hành.
 - **Windows không đổi.**
 

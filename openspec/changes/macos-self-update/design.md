@@ -121,12 +121,12 @@ Task PoC 1.x kiểm tra hành vi thật trước khi viết UI cho trường h�
 - **[macOS chặn sửa app (App Management)]** → Dùng `mv` hai bước có khôi phục, ghi lý do, có đường lui thủ công. PoC trên macOS 13/14/15 trước khi phát hành.
 - **[Bị kill giữa hai lệnh `mv`]** → Bản cũ vẫn nằm ở `.Devkit-old-*` cùng thư mục. `install.sh` và lần cập nhật sau tự dọn hoặc khôi phục nếu thấy `Devkit.app` thiếu mà còn bản `.Devkit-old-*`.
 - **[Người dùng có nhiều bản Devkit]** → Chỉ thay bundle đang chạy (theo `process.execPath`), không tìm kiếm thêm.
-- **[Đổi `pickAsset` sang zip làm bản cũ hiểu sai]** → Bản ≤ 1.2.x vẫn dùng logic cũ của chính nó (mở file tải về). Release vẫn giữ `.dmg` nên bản cũ vẫn cập nhật thủ công được.
+- **[Đổi `pickAsset` sang zip làm bản cũ hiểu sai]** → Bản ≤ 1.2.6 vẫn dùng logic cũ của chính nó (mở file tải về). Release vẫn giữ `.dmg` nên bản cũ vẫn cập nhật thủ công được.
 - **[`osascript` JXA có thể bị chặn bởi MDM]** → Có biến `DEVKIT_ZIP` để cài từ file. Thông báo lỗi chỉ ra cách tải thủ công.
 
 ## Migration Plan
 
-1. **Phát hành bản đầu có tính năng này (ví dụ 1.3.0).** Người dùng Mac đang ở ≤ 1.2.x cập nhật **một lần cuối** theo cách cũ (DMG). Từ bản này trở đi, cập nhật không cần kéo thả.
+1. **Phát hành bản đầu có tính năng này (1.2.7).** Người dùng Mac đang ở ≤ 1.2.6 cập nhật **một lần cuối** theo cách cũ (DMG). Từ bản này trở đi, cập nhật không cần kéo thả.
 2. **README:** hướng dẫn cài mới bằng `curl -fsSL https://raw.githubusercontent.com/DucnvInwave/dev-support/main/install.sh | bash`; người đang có bản cũ cũng có thể chạy lệnh này để lên bản mới ngay.
 3. **Rollback:** nếu tự thay app gặp lỗi diện rộng, phát hành bản vá trong đó `planMacInstall` luôn trả `manual`. Updater lúc đó quay về đúng hành vi hiện tại, Release vẫn còn `.dmg`.
 
