@@ -14,6 +14,7 @@ import { APP_ID, resolveTools, execute, launchMacMonitor, stopCommands, validApp
 import { createJobStore, BUSY_MESSAGE } from './jobs.mjs';
 import { createActions, FIREBASE_MISSING } from './actions.mjs';
 import { createMcpService } from './mcp/index.mjs';
+import { readAppVersion } from './app-version.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const local = path.resolve(process.env.DEVKIT_DATA_DIR || path.join(root, '.local'));
@@ -27,7 +28,7 @@ const desktopInstance = /^[a-f0-9]{32}$/.test(process.env.DEVKIT_DESKTOP_INSTANC
 const readJSON = async (file, fallback) => { try { return JSON.parse(await readFile(path.join(local, file), 'utf8')); } catch { return fallback; } };
 let settings = { sdkRoot: '', adbPath: '', firebasePath: '', appId: APP_ID, pmd3Path: '', ...await readJSON('settings.json', {}) };
 settings.perf = perfConfig(settings);
-const appVersion = await readFile(path.join(root, 'package.json'), 'utf8').then(text => JSON.parse(text).version, () => '');
+const appVersion = await readAppVersion(root);
 const perf = await createPerfService({ dataDir: local, getSettings: () => settings, appVersion });
 const jobs = await createJobStore({ file: path.join(local, 'history.json') });
 const actions = createActions({ jobs, getSettings: () => settings, dataDir: local });

@@ -34,3 +34,18 @@ test('advanced HTTP connection includes the endpoint and Bearer header', () => {
   assert.equal(http.header, 'Authorization: Bearer abc');
   assert.equal(http.claude, 'claude mcp add devkit --scope user --transport http http://127.0.0.1:3210/mcp "Authorization: Bearer abc"'.replace(' "Authorization', ' --header "Authorization'));
 });
+
+test('app version is found next to server/ or, in the packaged app, inside app.asar', async t => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const path = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { readAppVersion } = await import('../server/app-version.mjs');
+  const dir = await mkdtemp(path.join(tmpdir(), 'devkit-version-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const unpacked = path.join(dir, 'app.asar.unpacked'), asar = path.join(dir, 'app.asar');
+  await mkdir(unpacked); await mkdir(asar);
+  assert.equal(await readAppVersion(unpacked), '');
+  await writeFile(path.join(asar, 'package.json'), JSON.stringify({ version: '9.8.7' }));
+  assert.equal(await readAppVersion(unpacked), '9.8.7');
+  await writeFile(path.join(unpacked, 'package.json'), JSON.stringify({ version: '1.0.0' }));
+  assert.equal(await readAppVersion(unpacked), '1.0.0');
+});

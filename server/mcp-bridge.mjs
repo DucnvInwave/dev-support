@@ -2,17 +2,17 @@
 // stdio ⇄ HTTP bridge for Claude Code, Codex and other MCP clients.
 // It finds the running Devkit through the discovery file on every message, so a new
 // port after a restart needs no agent reconfiguration. stdout carries only JSON-RPC.
-import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { readAppVersion } from './app-version.mjs';
 import { discoveryPath, readDiscovery } from './mcp/discovery.mjs';
 import { PROTOCOL_VERSIONS, SERVER_NAME, INSTRUCTIONS, RESOURCE_TEMPLATES, toolList } from './mcp/catalog.mjs';
 
 export const NOT_RUNNING = 'Devkit chưa chạy hoặc chưa bật MCP. Mở Devkit và bật MCP trong Cài đặt.';
 const TIMEOUT_MS = Number(process.env.DEVKIT_MCP_TIMEOUT_MS) || 180000;
 const log = message => process.stderr.write(`[devkit-mcp] ${message}\n`);
-const version = await readFile(new URL('../package.json', import.meta.url), 'utf8').then(text => JSON.parse(text).version, () => '');
+const version = await readAppVersion(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 
 /** Answers that do not need Devkit, used while it is closed so the agent still sees the tools. */
 function offline(message, reason) {
