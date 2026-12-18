@@ -24,3 +24,30 @@ test('README no longer says the app cannot update itself', () => {
   assert.ok(!readme.includes('Chưa có chức năng tự cập nhật'));
   assert.ok(!readme.includes('không tự thay thế được'));
 });
+
+test('README quick install links each platform to its guide', () => {
+  const quick = readme.split('## Cài đặt nhanh')[1]?.split(/\n## /)[0];
+  assert.ok(quick, 'quick install section near the top');
+  assert.ok(readme.indexOf('## Cài đặt nhanh') < readme.indexOf('## Chạy từ mã nguồn'));
+  assert.ok(quick.includes(INSTALL_URL), 'macOS Terminal command');
+  assert.ok(quick.includes('(#cài-đặt-trên-macos)'), 'link to macOS guide');
+  assert.ok(quick.includes('https://github.com/DucnvInwave/dev-support/releases/latest'), 'Windows download page');
+  assert.ok(quick.includes('Windows-x64-Setup.exe'), 'Windows installer name');
+  for (const anchor of quick.match(/\(#[^)]+\)/g)) {
+    const heading = anchor.slice(2, -1);
+    const slugs = [...readme.matchAll(/^#{2,4} (.+?)\r?$/gm)].map(([, h]) => h.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-'));
+    assert.ok(slugs.includes(heading), `anchor ${heading} exists`);
+  }
+});
+
+test('release notes template tells users how to install', () => {
+  const notes = readFileSync(new URL('../.github/release-notes.md', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../.github/workflows/build-electron.yml', import.meta.url), 'utf8');
+  assert.ok(notes.includes(`curl -fsSL ${INSTALL_URL} | bash`), 'macOS Terminal command');
+  assert.ok(notes.includes('Terminal'));
+  assert.ok(notes.includes('Devkit-{{VERSION}}-Windows-x64-Setup.exe'), 'Windows installer name');
+  assert.ok(notes.includes('#cài-đặt-trên-macos'), 'link to README macOS guide');
+  assert.match(workflow, /sed "s\/\{\{VERSION\}\}\/\$\{TAG#v\}\/g" \.github\/release-notes\.md/);
+  assert.match(workflow, /--notes-file "\$RUNNER_TEMP\/release-notes\.md" --generate-notes/);
+  assert.match(workflow, /sparse-checkout: \.github\/release-notes\.md/);
+});

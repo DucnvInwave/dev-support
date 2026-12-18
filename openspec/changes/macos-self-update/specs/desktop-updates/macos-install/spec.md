@@ -95,6 +95,13 @@ README SHALL có mục hướng dẫn cài Devkit trên macOS, gồm:
 - **WHEN** chạy test tài liệu
 - **THEN** URL trong lệnh cài của README trỏ đúng tới `install.sh` có trong repo, và các biến môi trường README nhắc tới (`DEVKIT_INSTALL_DIR`, `DEVKIT_ZIP`) đều được `install.sh` hỗ trợ
 
+### Requirement: README có mục cài đặt nhanh theo nền tảng
+Ngay đầu README SHALL có mục "Cài đặt nhanh": macOS chạy lệnh trong Terminal (link tới mục hướng dẫn macOS), Windows tải `Devkit-<version>-Windows-x64-Setup.exe` trong bản phát hành mới nhất (link tới trang Releases).
+
+#### Scenario: Người dùng Windows mở README
+- **WHEN** người dùng Windows đọc phần đầu README
+- **THEN** họ thấy link tới trang Releases mới nhất và tên file Setup.exe cần tải, không phải đọc mục chạy từ mã nguồn
+
 ### Requirement: README nêu rõ mức tin cậy và cách chuyển từ bản cũ
 README SHALL ghi rõ hai điểm:
 - **Mức tin cậy:** app chưa có Apple Developer ID/notarization; script gỡ quarantine và chỉ dựa vào HTTPS tới GitHub cùng checksum SHA-256.
@@ -107,10 +114,15 @@ README SHALL ghi rõ hai điểm:
 ### Requirement: Bản phát hành hỗ trợ tự cập nhật
 Mỗi GitHub Release SHALL có:
 - `Devkit-<version>-macOS-arm64.zip` và `Devkit-<version>-macOS-x64.zip`, mỗi file kèm checksum SHA-256;
-- `.dmg` cho cài thủ công.
+- `.dmg` cho cài thủ công;
+- phần ghi chú có mục "Cài đặt" đứng trước changelog: lệnh Terminal cài trên macOS kèm link tới hướng dẫn trong README, và tên file Setup.exe cho Windows.
 
 Pipeline phát hành SHALL kiểm tra việc cài bằng script và việc thay app trên runner macOS của cả hai kiến trúc trước khi công bố Release.
 
 #### Scenario: Thiếu file zip của một kiến trúc
 - **WHEN** build `x64` không tạo được `.zip`
 - **THEN** workflow thất bại và Release không được công bố
+
+#### Scenario: Ghi chú bản phát hành có hướng dẫn cài
+- **WHEN** workflow tạo Release cho tag `v1.2.9`
+- **THEN** ghi chú Release bắt đầu bằng lệnh `curl … install.sh | bash` cho macOS và tên `Devkit-1.2.9-Windows-x64-Setup.exe` cho Windows, sau đó mới tới changelog tự sinh

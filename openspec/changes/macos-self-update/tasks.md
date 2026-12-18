@@ -71,6 +71,7 @@
   - README không còn câu "Chưa có chức năng tự cập nhật".
 
   Xác minh: `npm test` pass; đổi tên biến trong `install.sh` mà không sửa README thì test fail.
+- [x] 5.6 Thêm mục "Cài đặt nhanh" đầu README (macOS: lệnh Terminal; Windows: tải Setup.exe ở Releases mới nhất) và file `.github/release-notes.md` làm phần "Cài đặt" của ghi chú Release; job `release` thay `{{VERSION}}` rồi truyền `--notes-file` cùng `--generate-notes`. Xác minh: test trong `test/readme.test.mjs` kiểm tra link, anchor và template.
 
 ## 6. CI và phát hành
 

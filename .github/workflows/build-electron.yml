@@ -105,6 +105,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           pattern: Devkit-Electron-*
@@ -136,7 +140,9 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "v${TAG#v}" --generate-notes --verify-tag
+            # Install instructions go first; GitHub appends the generated changelog after them.
+            sed "s/{{VERSION}}/${TAG#v}/g" .github/release-notes.md > "$RUNNER_TEMP/release-notes.md"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "v${TAG#v}" --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes --verify-tag
             gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           fi

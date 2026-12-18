@@ -2,7 +2,20 @@
 
 Website local dành cho developer và QC, hỗ trợ Firebase DebugView, upload Crashlytics native symbols và mở Android Device Monitor. Giao diện tiếng Việt, responsive, có tìm kiếm Ctrl+K, sáng/tối, lịch sử thao tác và log thực thi.
 
-## Chạy
+## Cài đặt nhanh
+
+| Hệ điều hành | Cách cài |
+|---|---|
+| **macOS 13+** (Apple Silicon và Intel) | Mở **Terminal** và chạy lệnh bên dưới. Chi tiết: [Cài đặt trên macOS](#cài-đặt-trên-macos). |
+| **Windows 10/11 x64** | Tải `Devkit-<version>-Windows-x64-Setup.exe` trong [bản phát hành mới nhất](https://github.com/DucnvInwave/dev-support/releases/latest), chạy file và chọn **Only for me** để sau này cập nhật không cần quyền Administrator. Chi tiết: [Ứng dụng Electron](#ứng-dụng-electron--windows-và-macos). |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DucnvInwave/dev-support/main/install.sh | bash
+```
+
+Sau khi cài, Devkit tự kiểm tra và cập nhật bản mới ngay trong app trên cả hai hệ điều hành, xem [Kiểm tra cập nhật trong app](#kiểm-tra-cập-nhật-trong-app).
+
+## Chạy từ mã nguồn
 
 Yêu cầu **Node.js 20+**. Không cần cài dependency.
 
@@ -153,7 +166,7 @@ Cấu hình, tối đa 100 tác vụ gần nhất và file tạm nằm trong `.l
 
 Bản Electron mở Devkit trong cửa sổ riêng, có sẵn runtime; người dùng không cần cài Node.js để mở app. Backend tự chạy khi mở app và dừng khi chọn **Devkit → Dừng và thoát**. Nút X ẩn cửa sổ xuống khay hệ thống nếu khay khả dụng; nhấp đúp biểu tượng khay hoặc chọn **Mở Devkit** để mở lại. Nếu đang có tác vụ, app hỏi trước khi thoát. App chọn cổng local trống, không dừng ứng dụng đang chiếm cổng 3210. Thoát bản launcher cũ trước khi dùng Electron với cùng thư mục dữ liệu.
 
-- **Windows 10/11 x64:** chạy `dist/electron/Devkit-1.1.4-Windows-x64-Setup.exe`, chọn vị trí cài đặt rồi mở Devkit từ shortcut. Bản chưa có chữ ký số.
+- **Windows 10/11 x64:** tải `Devkit-<version>-Windows-x64-Setup.exe` trong [bản phát hành mới nhất](https://github.com/DucnvInwave/dev-support/releases/latest), chạy file, chọn **Only for me** rồi mở Devkit từ shortcut. Bản chưa có chữ ký số nên Windows SmartScreen có thể hỏi; chọn **More info → Run anyway** nếu tải từ đúng trang Releases.
 - **macOS 13+:** cài bằng một lệnh trong Terminal, xem [Cài đặt trên macOS](#cài-đặt-trên-macos). Vẫn có DMG để cài thủ công.
 - JSON Formatter và CSV Viewer dùng ngay. ADB/Android SDK, Firebase CLI cùng đăng nhập Firebase và SDK Tools/Java cũ cho Android Monitor vẫn cần cài trên từng máy. Runtime Electron chạy được Firebase CLI dạng JS đã cài; gói này chưa bundle Firebase CLI hoặc ADB.
 - **Cài đặt** có nút chọn SDK/ADB/Firebase qua hộp thoại và nút mở thư mục dữ liệu. Chọn đường dẫn rồi nhấn **Lưu cài đặt**.
