@@ -55,7 +55,7 @@ function parseLine(line) {
 }
 
 /**
- * One line of `sysmon process monitor process -k pid -k cpuUsage -k physFootprint`.
+ * One line of `sysmon process monitor process -k pid -k cpuUsage -k physFootprint -k threadCount`.
  * cpuUsage is the sysmon convention: percent of one core, may exceed 100 on multi-core load.
  * Returns samples (possibly invalid, which the session records as sample.invalid), or null to ignore.
  */
@@ -66,15 +66,38 @@ export function parseSysmonLine(line, pid) {
   const samplePid = Number.isInteger(row.pid) ? row.pid : pid;
   return [
     { metric: 'process.cpu', scope: 'process', pid: samplePid, value: row.cpuUsage, unit: 'percent', quality: 'ok', source: 'sysmon', label: '100% = 1 nhân' },
-    { metric: 'process.memory.footprint', scope: 'process', pid: samplePid, value: row.physFootprint, unit: 'bytes', quality: 'ok', source: 'sysmon' }
+    { metric: 'process.memory.footprint', scope: 'process', pid: samplePid, value: row.physFootprint, unit: 'bytes', quality: 'ok', source: 'sysmon' },
+    // Older pymobiledevice3 may not send threadCount; skip it rather than flag every line invalid.
+    ...('threadCount' in row ? [{ metric: 'process.threads', scope: 'process', pid: samplePid, value: row.threadCount, unit: 'threads', quality: 'ok', source: 'sysmon' }] : [])
   ];
 }
 
-/** One line of `developer dvt graphics`: display-wide Core Animation FPS, not per app. */
+/** One line of `developer dvt graphics`: display-wide Core Animation FPS and whole-GPU utilization, not per app. */
 export function parseGraphicsLine(line) {
   const row = parseLine(line);
   if (row === null) return null;
-  return [{ metric: 'display.fps', scope: 'display', pid: null, value: row?.CoreAnimationFramesPerSecond, unit: 'frames/s', quality: 'ok', source: 'graphics', label: 'toàn màn hình' }];
+  const samples = [{ metric: 'display.fps', scope: 'display', pid: null, value: row?.CoreAnimationFramesPerSecond, unit: 'frames/s', quality: 'ok', source: 'graphics', label: 'toàn màn hình' }];
+  if (row && 'Device Utilization %' in row) samples.push({ metric: 'gpu.utilization', scope: 'device', pid: null, value: row['Device Utilization %'], unit: 'percent', quality: 'ok', source: 'graphics', label: 'toàn GPU' });
+  return samples;
+}
+
+/**
+ * One line of `diagnostics battery monitor` (lockdown, no tunnel, ~1 Hz):
+ * {"InstantAmperage": 389, "Temperature": 2939, "Voltage": 4214, "IsCharging": false, "CurrentCapacity": 91}
+ * Temperature is in hundredths of °C from the battery gauge. Returns { samples, charging } or null.
+ */
+export function parseBatteryLine(line) {
+  const row = parseLine(line);
+  if (row === null) return null;
+  if (row === undefined) return { samples: [{ metric: 'device.battery.temperature' }], charging: undefined };
+  const temperature = Number.isFinite(row.Temperature) ? row.Temperature / 100 : undefined;
+  return {
+    samples: [
+      { metric: 'device.battery.temperature', scope: 'device', pid: null, value: temperature, unit: '°C', quality: 'ok', source: 'battery', label: 'cảm biến pin' },
+      { metric: 'device.battery.level', scope: 'device', pid: null, value: row.CurrentCapacity, unit: 'percent', quality: 'ok', source: 'battery' }
+    ],
+    charging: typeof row.IsCharging === 'boolean' ? row.IsCharging : undefined
+  };
 }
 
 const lastMessage = text => String(text || '').split(/\r?\n/).map(line => line.replace(/^[\s│┌└─]+|[\s│┐┘─]+$/g, '')).filter(line => line && !/^Traceback|^Usage:|^Try '/.test(line) && !/\bINFO\b/.test(line)).pop() || '';

@@ -1,0 +1,5 @@
+Device Battery monitor (Ctrl+C to stop)
+{"InstantAmperage": 389, "Temperature": 2939, "Voltage": 4214, "IsCharging": false, "CurrentCapacity": 91}
+{"InstantAmperage": 389, "Temperature": 2939, "Voltage": 4214, "IsCharging": false, "CurrentCapacity": 91}
+{"InstantAmperage": 1210, "Temperature": 2951, "Voltage": 4231, "IsCharging": true, "CurrentCapacity": 91}
+{"InstantAmperage": 1215, "Temperature": 2963, "Voltage": 4232, "IsCharging": true, "CurrentCapacity": 92}

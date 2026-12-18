@@ -119,9 +119,9 @@ Mở **RC Sandbox** từ menu để soạn thử condition và A/B test Remote C
 - Dùng chung dữ liệu với trang https://dancing-road.web.app. Trình duyệt chỉ gọi server Devkit; server chuyển tiếp `/api/rc/*` sang máy chủ QC. Không lưu mật khẩu trong mã nguồn.
 - Giao diện nằm trong `public/rc-sandbox/`, được chép từ trang QC bằng `npm run sync:rc` (đừng sửa tay các file đó). Biến môi trường `DEVKIT_RC_API` đổi máy chủ QC khi cần thử.
 
-## Đo hiệu năng (iOS & Android)
+## Check performance (iOS & Android)
 
-Mở **Đo hiệu năng** từ menu hoặc trang Tổng quan. Công cụ đo CPU, bộ nhớ và FPS của game trên thiết bị thật qua cáp USB, không cần mở Xcode, không cần jailbreak. Các bước: chọn thiết bị → kiểm tra điều kiện → chọn ứng dụng đang chạy → **Bắt đầu đo** → thêm marker (Start Gameplay, Load Scene, Show Ads, Return Home, Background hoặc Custom) → **Dừng và lưu** → xem tóm tắt, xuất CSV/JSON.
+Mở **Check performance** trong nhóm **Analysis** ở menu bên trái (cùng nhóm với Android Monitor) hoặc từ trang Tổng quan. Công cụ đo CPU, bộ nhớ và FPS của game trên thiết bị thật qua cáp USB, không cần mở Xcode, không cần jailbreak. Các bước: chọn thiết bị → kiểm tra điều kiện → chọn ứng dụng đang chạy → **Bắt đầu đo** → thêm marker (Start Gameplay, Load Scene, Show Ads, Return Home, Background hoặc Custom) → **Dừng và lưu** → xem tóm tắt, xuất CSV/JSON.
 
 **Trạng thái hiện tại:** phần phiên đo, dashboard, lưu trữ, tóm tắt và xuất file đã hoàn thiện và được kiểm thử bằng dữ liệu mô phỏng. Kết nối iPhone thật qua pymobiledevice3 và adapter Android đang chờ bước kiểm chứng trên thiết bị thật (xem [docs/perf-monitor-poc.md](docs/perf-monitor-poc.md)). Hiện tại, với iOS Devkit mới kiểm tra được Python và pymobiledevice3 trên máy tính.
 
@@ -137,6 +137,12 @@ Mở **Đo hiệu năng** từ menu hoặc trang Tổng quan. Công cụ đo CPU
 - `process.cpu`: CPU của process, giữ nhãn quy ước gốc của nguồn. Không so sánh CPU giữa hai nguồn khác quy ước.
 - `process.memory.footprint` (iOS) và `process.memory.pss` (Android) là hai định nghĩa khác nhau, không so sánh trực tiếp. Hiển thị MiB = bytes / 1048576, file xuất giữ bytes gốc.
 - `display.fps` là FPS của màn hình, không khẳng định là FPS riêng của game, nhất là khi đang hiện quảng cáo hoặc app ở nền.
+- **Chỉ số phụ (iOS):**
+  - `gpu.utilization`: % sử dụng của cả GPU (Device Utilization), không riêng app. GPU thường xuyên ≥ 90% nghĩa là game có thể đang nghẽn ở phần đồ họa.
+  - `device.battery.temperature`: nhiệt độ pin (°C), gần với nhiệt độ thân máy, cập nhật chậm (vài chục giây). Từ khoảng 40 °C iOS thường hạ xung và FPS dễ tụt. iOS không cho đọc nhiệt độ CPU/GPU hay trạng thái nhiệt qua cáp.
+  - `device.battery.level` và sự kiện cắm/rút sạc: dùng để ước lượng pin tụt bao nhiêu mỗi giờ. Khi máy đang sạc qua cáp, con số này không phản ánh mức hao pin thật.
+  - `process.threads`: số luồng của game. Tăng mãi không giảm là dấu hiệu rò luồng.
+  - Chi tiết phiên đo có mục **Nhận xét nhanh**: máy nóng lên bao nhiêu, pin tụt bao nhiêu %/giờ, FPS dưới 30 trong bao nhiêu % thời gian, GPU có bị nghẽn không.
 - Mỗi metric có timestamp riêng. Khi mất kết nối, Devkit ghi sự kiện gap, đánh dấu "Mất dữ liệu" trong ≤ 3 giây, không nội suy và không ghi 0. Không khôi phục trong thời gian chờ (mặc định 30 giây) thì phiên kết thúc với trạng thái **Gián đoạn**. App thoát hoặc đổi PID thì phiên kết thúc, cần bắt đầu phiên mới.
 - Tóm tắt gồm số mẫu hợp lệ, coverage, min/trung bình/median/p95/max. p95 là percentile theo mẫu (khoảng 1 mẫu/giây), không phải percentile theo frame.
 

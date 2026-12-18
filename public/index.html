@@ -54,17 +54,24 @@
 <aside class="sidebar" id="sidebar">
   <a class="brand" href="./" aria-label="devkit trang chủ"><span class="brand-icon"><svg><use href="#i-terminal"/></svg></span>devkit<span class="brand-dot">.</span></a>
   <div class="workspace-pill"><span class="workspace-avatar"><svg><use href="#i-grid"/></svg></span><div>Góc làm việc<span>Công cụ cho mỗi ngày</span></div></div>
-  <p class="nav-label">Không gian của bạn</p>
   <nav aria-label="Điều hướng chính">
     <button class="nav-item active" data-view="overview"><svg><use href="#i-grid"/></svg><span>Tổng quan</span><span class="nav-active-dot"></span></button>
-    <button class="nav-item" data-view="debug"><svg><use href="#i-bug"/></svg><span>Firebase DebugView</span></button>
-    <button class="nav-item" data-view="symbols"><svg><use href="#i-upload"/></svg><span>Crashlytics Symbols</span></button>
-    <button class="nav-item" data-view="monitor"><svg><use href="#i-monitor"/></svg><span>Android Monitor</span></button>
-    <button class="nav-item" data-view="perf"><svg><use href="#i-gauge"/></svg><span>Đo hiệu năng</span></button>
-    <button class="nav-item" data-view="json"><svg><use href="#i-code"/></svg><span>JSON Formatter</span></button>
-    <button class="nav-item" data-view="csv"><svg><use href="#i-table"/></svg><span>CSV Viewer</span></button>
-    <button class="nav-item" data-view="config"><svg><use href="#i-sliders"/></svg><span>Config Editor</span></button>
-    <button class="nav-item" data-view="rc"><svg><use href="#i-flask"/></svg><span>RC Sandbox</span></button>
+    <div class="nav-group" role="group" aria-labelledby="nav-group-firebase"><p class="nav-label nav-group-label" id="nav-group-firebase">Firebase</p>
+      <button class="nav-item" data-view="debug"><svg><use href="#i-bug"/></svg><span>Firebase DebugView</span></button>
+      <button class="nav-item" data-view="symbols"><svg><use href="#i-upload"/></svg><span>Crashlytics Symbols</span></button>
+      <button class="nav-item" data-view="rc"><svg><use href="#i-flask"/></svg><span>RC Sandbox</span></button>
+    </div>
+    <div class="nav-group" role="group" aria-labelledby="nav-group-analysis"><p class="nav-label nav-group-label" id="nav-group-analysis">Analysis</p>
+      <button class="nav-item" data-view="monitor"><svg><use href="#i-monitor"/></svg><span>Android Monitor</span></button>
+      <button class="nav-item" data-view="perf"><svg><use href="#i-gauge"/></svg><span>Check performance</span></button>
+    </div>
+    <div class="nav-group" role="group" aria-labelledby="nav-group-data"><p class="nav-label nav-group-label" id="nav-group-data">Data</p>
+      <button class="nav-item" data-view="json"><svg><use href="#i-code"/></svg><span>JSON Formatter</span></button>
+      <button class="nav-item" data-view="csv"><svg><use href="#i-table"/></svg><span>CSV Viewer</span></button>
+    </div>
+    <div class="nav-group" role="group" aria-labelledby="nav-group-ai"><p class="nav-label nav-group-label" id="nav-group-ai">AI</p>
+      <button class="nav-item" data-view="config"><svg><use href="#i-sliders"/></svg><span>Config Editor</span></button>
+    </div>
     <div class="nav-divider"></div>
     <button class="nav-item" data-view="history"><svg><use href="#i-clock"/></svg><span>Lịch sử hoạt động</span><span id="history-count" class="nav-count">0</span></button>
     <button class="nav-item" data-view="devices"><svg><use href="#i-phone"/></svg><span>Thiết bị kết nối</span></button>
@@ -108,9 +115,9 @@
     </section>
     <section class="tools-section" id="tools-section">
       <div class="section-heading"><div class="section-heading-title"><h2>Bạn muốn làm gì?</h2><span class="count-badge">8 công cụ</span></div><div class="tools-heading-right"><svg><use href="#i-help"/></svg><span>Chọn một công cụ để bắt đầu</span></div></div>
-      <div class="tools-tabs" id="tools-tabs" role="tablist" aria-label="Lọc công cụ"><button class="tool-tab active" data-filter="all" role="tab" aria-selected="true">Tất cả <span>8</span></button><button class="tool-tab" data-filter="firebase" role="tab" aria-selected="false">Ứng dụng & báo lỗi</button><button class="tool-tab" data-filter="android" role="tab" aria-selected="false">Thiết bị di động</button><button class="tool-tab" data-filter="data" role="tab" aria-selected="false">JSON & CSV</button><button class="tool-tab" data-filter="ai" role="tab" aria-selected="false">Claude & Codex</button></div>
+      <div class="tools-tabs" id="tools-tabs" role="tablist" aria-label="Lọc công cụ"><button class="tool-tab active" data-filter="all" role="tab" aria-selected="true">Tất cả <span>8</span></button><button class="tool-tab" data-filter="firebase" role="tab" aria-selected="false">Firebase</button><button class="tool-tab" data-filter="analysis" role="tab" aria-selected="false">Analysis</button><button class="tool-tab" data-filter="data" role="tab" aria-selected="false">Data</button><button class="tool-tab" data-filter="ai" role="tab" aria-selected="false">AI</button></div>
       <div class="tools-grid" id="tools-grid">
-        <article class="tool-card debug-card" data-tool="debug" data-category="firebase android">
+        <article class="tool-card debug-card" data-tool="debug" data-category="firebase">
           <div class="card-top"><span class="tool-icon icon-lime"><svg><use href="#i-bug"/></svg></span><span class="category-tag">Firebase DebugView</span><span class="tool-number">01</span></div>
           <h3>Firebase DebugView</h3><p class="card-description">Bật chế độ theo dõi để kiểm tra các hoạt động trong ứng dụng qua Firebase.</p>
           <div class="card-form"><label for="debug-project">Chọn ứng dụng</label><div class="input-wrap select-wrap"><svg><use href="#i-grid"/></svg><select id="debug-project"><option value="dancing-road">Dancing Road</option><option value="custom">Ứng dụng khác</option></select><svg class="select-chevron"><use href="#i-down"/></svg></div><p class="field-help">Dancing Road đã có sẵn mã ứng dụng để bạn bắt đầu nhanh hơn.</p><label for="package-name">Mã ứng dụng <span class="label-hint">(package name)</span></label><div class="input-wrap"><svg><use href="#i-grid"/></svg><input id="package-name" type="text" placeholder="Ví dụ: com.company.yourgame" autocomplete="off" spellcheck="false" maxlength="255" aria-describedby="package-help"></div><p class="field-help" id="package-help">Chưa biết mã? Bạn có thể hỏi nhóm phát triển ứng dụng.</p><div class="device-label"><label for="device-select">Chọn thiết bị</label><button class="text-button" id="refresh-devices" title="Tìm lại thiết bị"><svg><use href="#i-refresh"/></svg>Tìm lại</button></div><div class="input-wrap select-wrap"><svg><use href="#i-phone"/></svg><select id="device-select" aria-label="Chọn thiết bị Android"><option value="">Chưa có thiết bị kết nối</option></select><svg class="select-chevron"><use href="#i-down"/></svg></div></div>
@@ -126,7 +133,7 @@
           <div class="card-actions"><button class="button button-dark full-width" id="upload-symbols"><svg><use href="#i-upload"/></svg>Gửi file<svg class="button-end-icon"><use href="#i-arrow"/></svg></button></div>
           <details class="technical-details"><summary>Thông tin kỹ thuật</summary><button class="command-preview" data-copy="symbols" title="Sao chép lệnh"><span>firebase crashlytics:symbols:upload</span><svg><use href="#i-copy"/></svg></button></details>
         </article>
-        <article class="tool-card monitor-card" data-tool="monitor" data-category="android">
+        <article class="tool-card monitor-card" data-tool="monitor" data-category="analysis">
           <div class="card-top"><span class="tool-icon icon-peach"><svg><use href="#i-monitor"/></svg></span><span class="category-tag">Android Monitor</span><span class="tool-number">03</span></div>
           <h3>Android Monitor</h3><p class="card-description">Mở công cụ theo dõi để kiểm tra hoạt động của điện thoại Android đang kết nối.</p>
           <div class="monitor-visual" aria-hidden="true"><div class="friendly-phone"><span class="phone-speaker"></span><svg><use href="#i-monitor"/></svg><span>Android</span><div class="phone-line"></div><div class="phone-line short"></div><span class="phone-home"></span></div><span class="phone-bubble"><svg><use href="#i-phone"/></svg>Hiểu thiết bị hơn</span><span class="monitor-flower">✳</span></div>
@@ -145,7 +152,7 @@
         <article class="tool-card csv-launch-card" data-tool="csv" data-category="data"><div class="card-top"><span class="tool-icon icon-peach"><svg><use href="#i-table"/></svg></span><span class="category-tag">CSV Viewer</span><span class="tool-number">05</span></div><h3>CSV Viewer</h3><p class="card-description">Mở file CSV thành bảng rõ ràng. Tìm nội dung, sắp xếp cột và xem đầy đủ từng ô.</p><div class="csv-preview" aria-hidden="true"><span>Bài hát</span><span>Độ khó</span><span>Điểm</span><strong>Dancing Road</strong><span>Dễ</span><span>100</span><strong>Tăng tốc</strong><span>Vừa</span><span>250</span></div><p class="field-help">Nhận diện dấu phân cách, hỗ trợ tiếng Việt, ô nhiều dòng và dữ liệu xuất từ Excel.</p><div class="card-actions"><button class="button button-dark full-width" data-view="csv"><svg><use href="#i-table"/></svg>Mở công cụ CSV<svg class="button-end-icon"><use href="#i-arrow"/></svg></button></div><div class="monitor-note">Xử lý trực tiếp trong trình duyệt</div></article>
         <article class="tool-card config-launch-card" data-tool="config" data-category="ai"><div class="card-top"><span class="tool-icon icon-lime"><svg><use href="#i-sliders"/></svg></span><span class="category-tag">Claude & Codex</span><span class="tool-number">06</span></div><h3>Config Editor</h3><p class="card-description">Sửa nhanh file cấu hình của Claude Code và Codex ngay trên máy này, có kiểm tra định dạng trước khi lưu.</p><ul class="config-card-files" aria-label="Các file hỗ trợ"><li><b>Claude</b><code>~/.claude.json</code><code>~/.claude/settings.json</code></li><li><b>Codex</b><code>~/.codex/config.toml</code><code>~/.codex/auth.json</code></li></ul><p class="field-help">Đường dẫn tự nhận theo tài khoản người dùng trên từng máy Windows hoặc macOS.</p><div class="card-actions"><button class="button button-dark full-width" data-view="config"><svg><use href="#i-sliders"/></svg>Mở Config Editor<svg class="button-end-icon"><use href="#i-arrow"/></svg></button></div><div class="monitor-note">Tự sao lưu trước mỗi lần lưu</div></article>
         <article class="tool-card rc-launch-card" data-tool="rc" data-category="firebase"><div class="card-top"><span class="tool-icon icon-lilac"><svg><use href="#i-flask"/></svg></span><span class="category-tag">Dancing Road · Remote Config</span><span class="tool-number">07</span></div><h3>RC Sandbox</h3><p class="card-description">Soạn thử condition và A/B test Remote Config ngoài Firebase, xem từng giá trị thay đổi, rồi gửi sang máy test bằng mã máy hoặc mã QR.</p><p class="field-help">Bản nháp không bao giờ ghi vào Firebase Remote Config. Cần mật khẩu QC.</p><div class="card-actions"><button class="button button-dark full-width" data-view="rc"><svg><use href="#i-flask"/></svg>Mở RC Sandbox<svg class="button-end-icon"><use href="#i-arrow"/></svg></button></div><div class="monitor-note">Dùng chung dữ liệu với dancing-road.web.app</div></article>
-        <article class="tool-card perf-launch-card" data-tool="perf" data-category="android"><div class="card-top"><span class="tool-icon icon-peach"><svg><use href="#i-gauge"/></svg></span><span class="category-tag">iOS & Android · Hiệu năng</span><span class="tool-number">08</span></div><h3>Đo hiệu năng</h3><p class="card-description">Đo CPU, bộ nhớ và FPS của game trên iPhone hoặc Android thật, không cần mở Xcode. Đánh dấu sự kiện, xem tóm tắt và xuất CSV/JSON.</p><p class="field-help">iOS cần Python 3 và pymobiledevice3 trên máy tính. Devkit kiểm tra và hướng dẫn cài.</p><div class="card-actions"><button class="button button-dark full-width" data-view="perf"><svg><use href="#i-gauge"/></svg>Mở công cụ đo<svg class="button-end-icon"><use href="#i-arrow"/></svg></button></div><div class="monitor-note">Dữ liệu lưu trên máy này</div></article>
+        <article class="tool-card perf-launch-card" data-tool="perf" data-category="analysis"><div class="card-top"><span class="tool-icon icon-peach"><svg><use href="#i-gauge"/></svg></span><span class="category-tag">iOS & Android · Hiệu năng</span><span class="tool-number">08</span></div><h3>Check performance</h3><p class="card-description">Đo CPU, bộ nhớ và FPS của game trên iPhone hoặc Android thật, không cần mở Xcode. Đánh dấu sự kiện, xem tóm tắt và xuất CSV/JSON.</p><p class="field-help">iOS cần Python 3 và pymobiledevice3 trên máy tính. Devkit kiểm tra và hướng dẫn cài.</p><div class="card-actions"><button class="button button-dark full-width" data-view="perf"><svg><use href="#i-gauge"/></svg>Mở công cụ đo<svg class="button-end-icon"><use href="#i-arrow"/></svg></button></div><div class="monitor-note">Dữ liệu lưu trên máy này</div></article>
       </div>
     </section>
 
@@ -231,8 +238,8 @@
       </div>
       <div id="rc-host" class="qc-root qc-embed" hidden></div>
     </section>
-    <section id="perf-view" class="perf-workspace" hidden aria-label="Đo hiệu năng iOS và Android">
-      <div class="json-toolbar"><div class="json-toolbar-intro"><span class="tool-icon icon-peach"><svg><use href="#i-gauge"/></svg></span><div><strong>Đo hiệu năng</strong><p>CPU, bộ nhớ và FPS trên thiết bị thật · <span id="perf-mode">Chưa có phiên đang ghi</span></p></div></div><div class="json-toolbar-actions perf-tabs" role="tablist" aria-label="Chế độ"><button class="tool-tab active" role="tab" aria-selected="true" data-perf-tab="record">Đo trực tiếp</button><button class="tool-tab" role="tab" aria-selected="false" data-perf-tab="history">Phiên đã lưu</button></div></div>
+    <section id="perf-view" class="perf-workspace" hidden aria-label="Check performance iOS và Android">
+      <div class="json-toolbar"><div class="json-toolbar-intro"><span class="tool-icon icon-peach"><svg><use href="#i-gauge"/></svg></span><div><strong>Check performance</strong><p>CPU, bộ nhớ và FPS trên thiết bị thật · <span id="perf-mode">Chưa có phiên đang ghi</span></p></div></div><div class="json-toolbar-actions perf-tabs" role="tablist" aria-label="Chế độ"><button class="tool-tab active" role="tab" aria-selected="true" data-perf-tab="record">Đo trực tiếp</button><button class="tool-tab" role="tab" aria-selected="false" data-perf-tab="history">Phiên đã lưu</button></div></div>
       <p id="perf-status" class="json-status" role="status" aria-live="polite">Đang tải…</p>
       <div id="perf-record">
         <div id="perf-setup" class="perf-setup">
@@ -260,6 +267,7 @@
         </section>
         <section class="perf-panel" id="perf-detail" hidden><header class="perf-panel-heading"><div><h2 id="perf-detail-title">Tóm tắt phiên</h2><p id="perf-detail-meta"></p></div><div class="perf-detail-actions"><a class="button button-secondary" id="perf-export-csv" download><svg><use href="#i-download"/></svg>CSV</a><a class="button button-secondary" id="perf-export-json" download><svg><use href="#i-download"/></svg>JSON</a><button class="text-button danger" id="perf-delete" type="button"><svg><use href="#i-trash"/></svg>Xóa phiên</button></div></header>
           <p id="perf-detail-note" class="perf-detail-note" hidden></p>
+          <section id="perf-insights" class="perf-insights" aria-label="Nhận xét nhanh" hidden><h3>Nhận xét nhanh</h3><ul></ul></section>
           <div class="perf-table-wrap"><table class="perf-table" id="perf-summary"><caption class="sr-only">Thống kê theo metric</caption><thead><tr><th>Metric</th><th>Mẫu hợp lệ</th><th>Coverage</th><th>Min</th><th>Trung bình</th><th>Median</th><th>p95*</th><th>Max</th></tr></thead><tbody></tbody></table></div>
           <p class="json-privacy"><svg><use href="#i-help"/></svg>* p95 là percentile theo mẫu (mỗi giây một mẫu), không phải percentile theo frame. Khoảng mất dữ liệu không được tính là 0.</p>
           <div id="perf-detail-charts" class="perf-charts"></div>

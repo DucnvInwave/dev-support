@@ -8,11 +8,15 @@ export const MAX_MARKER_LENGTH = 100;
 
 // Metric keys stay platform specific: values with different definitions are never merged.
 export const METRIC_INFO = {
-  'process.cpu': { label: 'CPU', scope: 'process', unit: 'percent', color: 'var(--perf-cpu)' },
-  'process.memory.footprint': { label: 'Bộ nhớ (footprint)', scope: 'process', unit: 'bytes', color: 'var(--perf-memory)' },
-  'process.memory.pss': { label: 'Bộ nhớ (PSS)', scope: 'process', unit: 'bytes', color: 'var(--perf-memory)' },
-  'display.fps': { label: 'FPS màn hình (display)', scope: 'display', unit: 'frames/s', color: 'var(--perf-fps)' },
-  'surface.fps': { label: 'FPS khung hình (surface)', scope: 'surface', unit: 'frames/s', color: 'var(--perf-fps)' }
+  'process.cpu': { label: 'CPU', short: 'CPU', scope: 'process', unit: 'percent', color: 'var(--perf-cpu)' },
+  'process.memory.footprint': { label: 'Bộ nhớ (footprint)', short: 'RAM', scope: 'process', unit: 'bytes', color: 'var(--perf-memory)' },
+  'process.memory.pss': { label: 'Bộ nhớ (PSS)', short: 'RAM', scope: 'process', unit: 'bytes', color: 'var(--perf-memory)' },
+  'display.fps': { label: 'FPS màn hình (display)', short: 'FPS', scope: 'display', unit: 'frames/s', color: 'var(--perf-fps)' },
+  'surface.fps': { label: 'FPS khung hình (surface)', short: 'FPS', scope: 'surface', unit: 'frames/s', color: 'var(--perf-fps)' },
+  'gpu.utilization': { label: 'GPU (toàn máy)', short: 'GPU', scope: 'device', unit: 'percent', color: 'var(--perf-gpu)' },
+  'device.battery.temperature': { label: 'Nhiệt độ pin', short: 'Nhiệt độ pin', scope: 'device', unit: '°C', color: 'var(--perf-temp)' },
+  'device.battery.level': { label: 'Mức pin', short: 'Pin', scope: 'device', unit: 'percent', color: 'var(--perf-battery)' },
+  'process.threads': { label: 'Số luồng (threads)', short: 'Threads', scope: 'process', unit: 'threads', color: 'var(--subtle)' }
 };
 
 const METRIC_KEY = /^[a-z][a-z0-9]*(?:\.[a-z0-9*]+)*$/;
@@ -40,6 +44,8 @@ export function displayValue(metric, value, unit = METRIC_INFO[metric]?.unit) {
   if (unit === 'bytes') return `${(value / MiB).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB`;
   if (unit === 'percent') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
   if (unit === 'frames/s') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} FPS`;
+  if (unit === '°C') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} °C`;
+  if (unit === 'threads') return `${Math.round(value).toLocaleString('vi-VN')} luồng`;
   return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${unit}`;
 }
 
@@ -56,7 +62,7 @@ export function samplePercentile(sortedValues, p) {
  */
 export function summarizeMetric(samples, { durationMs, cadenceMs }) {
   const points = samples.filter(sample => Number.isFinite(sample.value)).sort((a, b) => a.elapsedMs - b.elapsedMs);
-  if (!points.length) return { validCount: 0, coverage: 0, min: null, max: null, mean: null, median: null, p95: null, durationMs: 0, percentileKind: 'sample' };
+  if (!points.length) return { validCount: 0, coverage: 0, first: null, last: null, min: null, max: null, mean: null, median: null, p95: null, durationMs: 0, percentileKind: 'sample' };
   const hold = Math.max(1, cadenceMs) * 2;
   let covered = 0;
   for (let index = 0; index < points.length; index++) {
@@ -70,6 +76,7 @@ export function summarizeMetric(samples, { durationMs, cadenceMs }) {
     validCount: values.length,
     coverage: durationMs > 0 ? Math.min(1, covered / durationMs) : 0,
     min: values[0], max: values.at(-1), mean: sum / values.length,
+    first: points[0].value, last: points.at(-1).value,
     median: values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2,
     p95: samplePercentile(values, 95),
     durationMs: points.at(-1).elapsedMs - points[0].elapsedMs,
@@ -87,6 +94,43 @@ export function summarizeSession({ samples, durationMs, cadenceMs, capabilities 
   }
   return summary;
 }
+/**
+ * Plain-language findings for a finished session: heating, battery drain, low FPS.
+ * Only uses recorded samples; returns [] when there is nothing to say.
+ */
+export function sessionInsights({ samples = [], durationMs = 0, events = [] }) {
+  const series = metric => samples.filter(sample => sample.metric === metric && Number.isFinite(sample.value)).sort((a, b) => a.elapsedMs - b.elapsedMs);
+  const number = (value, digits = 1) => value.toLocaleString('vi-VN', { maximumFractionDigits: digits });
+  const signed = (value, digits = 1) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${number(Math.abs(value), digits)}`;
+  const minutes = ms => `${number(ms / 60000, 1)} phút`;
+  const result = [];
+  const temperature = series('device.battery.temperature');
+  if (temperature.length >= 2) {
+    const first = temperature[0].value, last = temperature.at(-1).value, max = Math.max(...temperature.map(item => item.value));
+    const kind = max >= 40 ? 'warning' : last - first >= 5 ? 'notice' : 'ok';
+    const advice = max >= 40 ? ' Từ khoảng 40 °C iOS thường bắt đầu hạ xung, FPS dễ tụt.' : last - first >= 5 ? ' Máy nóng lên rõ, nên đo phiên dài hơn để xem FPS có tụt không.' : '';
+    result.push({ metric: 'device.battery.temperature', kind, text: `Nhiệt độ pin ${number(first)} → ${number(last)} °C (${signed(last - first)} °C), cao nhất ${number(max)} °C.${advice}` });
+  }
+  const battery = series('device.battery.level');
+  const charging = events.some(event => event.type === 'battery.charging' && event.charging);
+  if (battery.length >= 2) {
+    const first = battery[0].value, last = battery.at(-1).value, span = battery.at(-1).elapsedMs - battery[0].elapsedMs;
+    const rate = span >= 120000 && last < first ? `, khoảng ${number((first - last) / span * 3600000, 0)}%/giờ` : '';
+    result.push({ metric: 'device.battery.level', kind: charging ? 'notice' : 'ok', text: `Pin ${number(first, 0)}% → ${number(last, 0)}% (${signed(last - first, 0)}% trong ${minutes(span)}${rate}).${charging ? ' Máy đang sạc qua cáp nên con số này không phản ánh mức hao pin thật.' : ''}` });
+  }
+  for (const metric of ['display.fps', 'surface.fps']) {
+    const fps = series(metric).filter(item => item.value > 0);
+    if (fps.length < 10) continue;
+    const low = fps.filter(item => item.value < 30).length / fps.length;
+    if (low >= 0.01) result.push({ metric, kind: low >= 0.1 ? 'warning' : 'notice', text: `FPS dưới 30 trong ${number(low * 100)}% số mẫu (không tính lúc màn hình đứng yên).` });
+  }
+  const gpu = series('gpu.utilization');
+  if (gpu.length >= 10) {
+    const high = gpu.filter(item => item.value >= 90).length / gpu.length;
+    if (high >= 0.2) result.push({ metric: 'gpu.utilization', kind: 'warning', text: `GPU ≥ 90% trong ${number(high * 100)}% số mẫu: game có thể đang nghẽn ở GPU (đồ họa, shader, độ phân giải).` });
+  }
+  return result;
+}
 export const metricCadence = (metric, cadenceMs) => metric === 'process.memory.pss' ? Math.max(cadenceMs, 2000) : cadenceMs;
 
 // ---- Export -------------------------------------------------------------
@@ -103,7 +147,8 @@ export function csvCell(value, userText = false) {
 export const CSV_COLUMNS = ['kind', 'seq', 'elapsed_ms', 'timestamp_utc', 'metric', 'scope', 'pid', 'value', 'unit', 'quality', 'source', 'event', 'label'];
 // CSV is read by people in a spreadsheet: memory goes out in MB (1 MB = 1,048,576 bytes, same as the
 // MB shown in the UI) and each unit names its metric. The JSON export keeps raw bytes.
-const CSV_UNITS = { percent: 'percent (CPU)', bytes: 'MB (RAM)', 'frames/s': 'frame/s (FPS)' };
+const CSV_UNITS = { percent: 'percent', bytes: 'MB', 'frames/s': 'frame/s', '°C': '°C', threads: 'count' };
+const csvUnit = (metric, unit) => CSV_UNITS[unit] ? `${CSV_UNITS[unit]} (${METRIC_INFO[metric]?.short || metric})` : unit;
 const csvValue = (value, unit) => unit === 'bytes' && Number.isFinite(value) ? Math.round(value / MiB * 100) / 100 : value;
 
 /** Long-format CSV: one row per sample, plus one row per event. */
@@ -113,7 +158,7 @@ export function sessionToCSV({ samples = [], events = [] }) {
     .sort((a, b) => a.elapsedMs - b.elapsedMs || (a.kind === b.kind ? (a.seq ?? 0) - (b.seq ?? 0) : a.kind === 'sample' ? -1 : 1));
   for (const row of merged) {
     rows.push(row.kind === 'sample'
-      ? ['sample', row.seq, row.elapsedMs, row.timestamp, row.metric, row.scope, row.pid, csvValue(row.value, row.unit), CSV_UNITS[row.unit] || row.unit, row.quality, row.source, '', ''].map(value => csvCell(value)).join(',')
+      ? ['sample', row.seq, row.elapsedMs, row.timestamp, row.metric, row.scope, row.pid, csvValue(row.value, row.unit), csvUnit(row.metric, row.unit), row.quality, row.source, '', ''].map(value => csvCell(value)).join(',')
       : ['event', '', row.elapsedMs, row.timestamp, '', '', row.pid ?? '', '', '', '', '', csvCell(row.type), csvCell(row.label ?? row.reason ?? '', true)].map((value, index) => index >= 11 ? value : csvCell(value)).join(','));
   }
   return rows.join('\r\n') + '\r\n';

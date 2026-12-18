@@ -22,7 +22,7 @@ const views = {
   debug: ['Firebase DebugView', 'Firebase DebugView', 'Nhập mã ứng dụng, chọn điện thoại và bật theo dõi. Bạn có thể xem sự kiện trong Firebase DebugView.', 'bug'],
   symbols: ['Crashlytics Symbols', 'Crashlytics Symbols', 'Gửi file symbols lên Firebase Crashlytics để thông tin báo lỗi hiển thị đầy đủ, dễ kiểm tra.', 'upload'],
   monitor: ['Android Monitor', 'Android Monitor', 'Mở Android Monitor đã cài trên máy để theo dõi điện thoại đang kết nối.', 'monitor'],
-  perf: ['Đo hiệu năng', 'Đo hiệu năng', 'Đo CPU, bộ nhớ và FPS trên iPhone hoặc Android thật mà không cần mở Xcode. Lưu phiên và xuất CSV/JSON.', 'gauge'],
+  perf: ['Check performance', 'Check performance', 'Đo CPU, bộ nhớ và FPS trên iPhone hoặc Android thật mà không cần mở Xcode. Lưu phiên và xuất CSV/JSON.', 'gauge'],
   json: ['JSON Formatter', 'JSON Formatter', 'Ba góc nhìn cho cùng một nội dung: JSON gốc, bản định dạng và thông tin dễ đọc.', 'code'],
   csv: ['CSV Viewer', 'CSV Viewer', 'Mở file CSV, tìm nội dung và sắp xếp dữ liệu trong một bảng rõ ràng.', 'table'],
   config: ['Config Editor', 'Config Editor', 'Sửa file cấu hình của Claude Code và Codex trên máy này. Định dạng được kiểm tra trước khi lưu.', 'sliders'],

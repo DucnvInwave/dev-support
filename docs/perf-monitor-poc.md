@@ -71,3 +71,22 @@ Chưa quan sát được: chưa Trust, Developer Mode tắt, rút cáp giữa ph
 | So median bộ nhớ với Xcode Debug Gauges | not run | — | — |
 
 Ghi chú: coverage của phiên ngắn bị kéo xuống vì 4–6 giây đầu chờ tunnel vẫn tính vào thời lượng phiên.
+
+## Chỉ số phụ (kiểm tra 18-12-2026)
+
+Cùng máy Windows, iPad 10 (iPadOS 17.4.1), pymobiledevice3 11.78.1. Adapter thật chạy 25 giây, gắn vào SpringBoard (PID 33):
+
+| Chỉ số | Lệnh | Kết quả |
+|---|---|---|
+| `gpu.utilization` | `developer dvt graphics` (trường `Device Utilization %`) | 28 mẫu, 0–55% |
+| `device.battery.temperature` | `diagnostics battery monitor` (`Temperature` / 100) | 29 mẫu, 29,50–29,59 °C |
+| `device.battery.level` | như trên (`CurrentCapacity`) | 29 mẫu, 92% |
+| `process.threads` | `sysmon ... -k threadCount` | 25 mẫu, 13 luồng |
+| sự kiện `battery.charging` | như trên (`IsCharging`) | 1 sự kiện: không sạc |
+
+`diagnostics battery monitor` đi qua lockdown nên không cần tunnel, khoảng 1 mẫu/giây; nhiệt độ pin chỉ đổi sau vài chục giây.
+
+Không dùng:
+- `developer dvt energy`: các trường `energy.*.cost` không có tài liệu, giá trị nhảy giữa -10 và 990 khi máy đứng yên.
+- `developer dvt condition`: dùng để giả lập trạng thái nhiệt, không đọc được trạng thái thật.
+- Nhiệt độ CPU/GPU: iOS không cung cấp qua USB.

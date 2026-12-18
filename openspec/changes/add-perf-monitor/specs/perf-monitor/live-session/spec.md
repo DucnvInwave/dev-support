@@ -74,3 +74,25 @@ Màn hình đo SHALL hiển thị thẻ cho từng metric (hiện tại, trung b
 #### Scenario: FPS ở chế độ display
 - **WHEN** đang hiển thị `display.fps` trên iOS
 - **THEN** thẻ FPS ghi rõ đây là FPS của màn hình (display), không khẳng định là FPS riêng của app
+
+### Requirement: Chỉ số phụ cho game trên iOS
+Khi đo trên iOS, hệ thống SHALL thu thêm các chỉ số phụ nếu thiết bị cung cấp: % sử dụng cả GPU (`gpu.utilization`), nhiệt độ pin (`device.battery.temperature`, °C), mức pin (`device.battery.level`), số luồng của game (`process.threads`), và ghi sự kiện khi trạng thái sạc thay đổi. Chỉ số phụ SHALL NOT làm phiên bị đánh dấu mất dữ liệu hay không bắt đầu được khi nguồn của nó không chạy. Hệ thống SHALL NOT hiển thị nhiệt độ CPU/GPU hay trạng thái nhiệt khi không có nguồn dữ liệu thật.
+
+#### Scenario: Đo game trên iPad
+- **WHEN** người dùng đo một game trên iPad iOS 17 qua cáp USB
+- **THEN** dashboard có thêm các làn GPU (%), Nhiệt độ pin (°C), Mức pin (%) và Số luồng, mỗi làn có đơn vị và ghi chú phạm vi (ví dụ "cả GPU, không riêng app")
+
+#### Scenario: Nguồn pin không chạy
+- **WHEN** lệnh đọc pin không trả dữ liệu trong 10 giây đầu
+- **THEN** phiên vẫn ghi CPU, bộ nhớ và FPS bình thường, không bị đánh dấu "Mất dữ liệu" vì thiếu chỉ số pin
+
+#### Scenario: Máy đang sạc
+- **WHEN** thiết bị đang sạc trong lúc đo
+- **THEN** sự kiện "Thiết bị đang sạc pin" xuất hiện trong danh sách sự kiện, và nhận xét về pin ghi rõ con số không phản ánh mức hao pin thật
+
+### Requirement: Nhận xét nhanh cho phiên đo
+Chi tiết phiên đo SHALL có mục "Nhận xét nhanh" tính từ các mẫu đã ghi: nhiệt độ đầu → cuối và cao nhất, mức pin đầu → cuối và %/giờ (khi phiên dài ít nhất 2 phút), tỉ lệ mẫu FPS dưới 30 (không tính mẫu 0 khi màn hình đứng yên), và tỉ lệ mẫu GPU ≥ 90%. Mục này SHALL ẩn khi không có gì để nhận xét.
+
+#### Scenario: Máy nóng trong lúc chơi
+- **WHEN** nhiệt độ pin trong phiên lên tới 41 °C
+- **THEN** nhận xét được đánh dấu cảnh báo và nhắc rằng từ khoảng 40 °C iOS thường hạ xung

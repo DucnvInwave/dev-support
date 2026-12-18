@@ -50,6 +50,7 @@ export function createPerfSessions({ storage, adapters, getConfig = () => PERF_D
     if (event.type === 'device.disconnected') { active.disconnected = true; addEvent('device.disconnected', { reason: 'DEVICE_DISCONNECTED' }); }
     else if (event.type === 'device.connected') { active.disconnected = false; addEvent('device.connected'); }
     else if (event.type === 'process.exited') void checkProcess();
+    else if (event.type === 'battery.charging' && typeof event.charging === 'boolean') addEvent('battery.charging', { charging: event.charging });
     else if (event.type === 'stream.error') addEvent('stream.error', { metric: event.metric, reason: event.code || 'SERVICE_UNAVAILABLE', message: String(event.message || '').slice(0, 300) });
   }
 

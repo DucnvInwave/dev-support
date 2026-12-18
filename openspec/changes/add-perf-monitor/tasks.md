@@ -91,3 +91,8 @@
 - [x] 8.1 Chạy `npm test` và `npm run electron:smoke`. Xác minh cả hai đều pass.
 - [ ] 8.2 Hardware check iOS trên macOS: phiên 10 phút với Dancing Road có CPU/RAM coverage ≥95%; rút/cắm cáp tạo gap; crash app tạo `PID_CHANGED`; Stop ≤5s; so median bộ nhớ với Xcode Debug Gauges cùng kịch bản. Ghi kết quả (hoặc "not run") vào `docs/perf-monitor-poc.md`. Không đánh dấu pass nếu chưa chạy thật.
 - [ ] 8.3 Hardware check Android tương tự 8.2 trên một thiết bị thật, cùng một lần thử iOS trên Windows nếu có driver/tunnel. Ghi kết quả hoặc "not run" vào `docs/perf-monitor-poc.md`.
+
+## 9. Chỉ số phụ cho game
+
+- [x] 9.1 iOS: thêm GPU (từ `dvt graphics`), nhiệt độ và mức pin (`diagnostics battery monitor`, kèm sự kiện cắm/rút sạc), số luồng (`sysmon -k threadCount`); chỉ số phụ không bắt buộc cho phiên. Xác minh: chạy adapter thật trên iPad 10 (iPadOS 17.4.1) 25 giây, đủ 7 chỉ số, 0 mẫu lỗi; test fixture `battery-monitor.jsonl`.
+- [x] 9.2 Làn biểu đồ, thẻ live, đơn vị CSV theo từng chỉ số và mục "Nhận xét nhanh" trong chi tiết phiên. Xác minh: test `sessionInsights`, ảnh chụp giao diện với dữ liệu mock.

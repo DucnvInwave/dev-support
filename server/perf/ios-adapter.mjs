@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { commandEnvironment } from '../tools.mjs';
 import { checkIosTools } from './ios-tools.mjs';
 import { perfError } from './errors.mjs';
-import { validUdid, parseDevices, parseApps, parsePid, parseBool, parseSysmonLine, parseGraphicsLine, classifyError } from './ios-parse.mjs';
+import { validUdid, parseDevices, parseApps, parsePid, parseBool, parseSysmonLine, parseGraphicsLine, parseBatteryLine, classifyError } from './ios-parse.mjs';
 
 const RUN_TIMEOUT = 30000;
 // iOS 17+ opens a userspace tunnel on every developer command (~6 s measured), so streams
@@ -101,7 +101,11 @@ export function createIosAdapter({ getSettings, check = checkIosTools }) {
       const capabilities = {
         'process.cpu': { status: 'supported', reason: '100% = 1 nhân, có thể vượt 100%', source: 'sysmon', scope: 'process', unit: 'percent' },
         'process.memory.footprint': { status: 'supported', reason: 'physFootprint, gần với Memory trong Xcode', source: 'sysmon', scope: 'process', unit: 'bytes' },
-        'display.fps': { status: 'supported', reason: 'FPS toàn màn hình (Core Animation), không riêng app; màn hình đứng yên thì FPS = 0', source: 'graphics', scope: 'display', unit: 'frames/s' }
+        'display.fps': { status: 'supported', reason: 'FPS toàn màn hình (Core Animation), không riêng app; màn hình đứng yên thì FPS = 0', source: 'graphics', scope: 'display', unit: 'frames/s' },
+        'gpu.utilization': { status: 'supported', reason: 'Device Utilization của cả GPU, không riêng app', source: 'graphics', scope: 'device', unit: 'percent' },
+        'device.battery.temperature': { status: 'supported', reason: 'Cảm biến pin, gần nhiệt độ thân máy, cập nhật chậm (vài chục giây). iOS không cho đọc nhiệt độ CPU/GPU', source: 'battery', scope: 'device', unit: '°C' },
+        'device.battery.level': { status: 'supported', reason: 'Đang cắm cáp thì máy thường đang sạc, không đo được mức hao pin thật', source: 'battery', scope: 'device', unit: 'percent' },
+        'process.threads': { status: 'supported', reason: 'threadCount của process game', source: 'sysmon', scope: 'process', unit: 'threads' }
       };
       const ready = conditions.every(item => item.status !== 'fail');
       return { ready, code: ready ? undefined : 'DEVELOPER_MODE_REQUIRED', message: ready ? undefined : 'Thiết bị chưa đủ điều kiện để đo.', device, conditions, capabilities, toolVersion: cached?.result.pmd3 ? `pymobiledevice3 ${cached.result.pmd3}` : '' };
@@ -180,16 +184,28 @@ export function createIosAdapter({ getSettings, check = checkIosTools }) {
       const timeout = ms => new Promise((_, reject) => setTimeout(() => reject(perfError('TUNNEL_FAILED', `Thiết bị không gửi dữ liệu sau ${Math.round(ms / 1000)} giây. Rút cáp, cắm lại, mở khóa thiết bị rồi thử lại.`, { retryable: true })), ms).unref?.());
 
       // Lock onto this PID: if the app restarts, the session ends with PID_CHANGED instead of mixing processes.
-      const sysmon = stream({ name: 'sysmon', metrics: ['process.cpu', 'process.memory.footprint'], endsWithProcess: true, parse: line => parseSysmonLine(line, pid),
-        args: ['developer', 'dvt', 'sysmon', 'process', 'monitor', 'process', '--udid', id, '-f', `pid=${pid}`, '-k', 'pid', '-k', 'cpuUsage', '-k', 'physFootprint', '--choose', 'first'] });
-      const graphics = stream({ name: 'graphics', metrics: ['display.fps'], parse: parseGraphicsLine, args: ['developer', 'dvt', 'graphics', '--udid', id] });
-      graphics.catch(() => {});
+      const sysmon = stream({ name: 'sysmon', metrics: ['process.cpu', 'process.memory.footprint', 'process.threads'], endsWithProcess: true, parse: line => parseSysmonLine(line, pid),
+        args: ['developer', 'dvt', 'sysmon', 'process', 'monitor', 'process', '--udid', id, '-f', `pid=${pid}`, '-k', 'pid', '-k', 'cpuUsage', '-k', 'physFootprint', '-k', 'threadCount', '--choose', 'first'] });
+      const graphics = stream({ name: 'graphics', metrics: ['display.fps', 'gpu.utilization'], parse: parseGraphicsLine, args: ['developer', 'dvt', 'graphics', '--udid', id] });
+      // The battery gauge goes through lockdown (no tunnel). Report charging changes as events.
+      let charging;
+      const battery = stream({ name: 'battery', metrics: ['device.battery.temperature', 'device.battery.level'], args: ['diagnostics', 'battery', 'monitor', '--udid', id], parse: line => {
+        const result = parseBatteryLine(line);
+        if (!result) return null;
+        if (result.charging !== undefined && result.charging !== charging) { charging = result.charging; onEvent({ type: 'battery.charging', charging }); }
+        return result.samples;
+      } });
+      graphics.catch(() => {}); battery.catch(() => {});
+      // Thread count is a side metric: not expected, so a pymobiledevice3 without threadCount never marks the session degraded.
+      const metrics = ['process.cpu', 'process.memory.footprint'];
       try {
         await Promise.race([sysmon, timeout(FIRST_SAMPLE_TIMEOUT)]);
-        // FPS is optional: give it the same window, but start recording CPU/RAM regardless.
-        await Promise.race([graphics, timeout(10000)]).catch(() => {});
+        // FPS/GPU and battery are optional: give each a window, but record CPU/RAM regardless.
+        // A stream that never started is left out of the expected list so it does not mark the session degraded.
+        const optional = async (ready, names) => { try { await Promise.race([ready, timeout(10000)]); metrics.push(...names); } catch {} };
+        await Promise.all([optional(graphics, ['display.fps', 'gpu.utilization']), optional(battery, ['device.battery.temperature', 'device.battery.level'])]);
       } catch (error) { await stop(); throw error; }
-      return { metrics: ['process.cpu', 'process.memory.footprint', 'display.fps'], stop };
+      return { metrics, stop };
     }
   };
 }

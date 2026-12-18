@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validUdid, parseDevices, parseApps, parsePid, parseBool, parseSysmonLine, parseGraphicsLine, classifyError } from '../server/perf/ios-parse.mjs';
+import { validUdid, parseDevices, parseApps, parsePid, parseBool, parseSysmonLine, parseGraphicsLine, parseBatteryLine, classifyError } from '../server/perf/ios-parse.mjs';
 import { createIosAdapter } from '../server/perf/ios-adapter.mjs';
 import { normalizeSample } from '../public/perf-tools.js';
 
@@ -25,6 +25,8 @@ else if (args.includes('sysmon')) {
   process.exit(1);
 } else if (args.includes('graphics')) {
   for (;;) for (const line of lines('graphics.jsonl')) { console.log(line); await sleep(300); }
+} else if (args.includes('diagnostics battery monitor')) {
+  for (;;) for (const line of lines('battery-monitor.jsonl')) { console.log(line); await sleep(300); }
 } else { process.stderr.write('unexpected args'); process.exit(2); }
 `;
 
@@ -65,10 +67,27 @@ test('sysmon lines become CPU and footprint samples; broken lines are flagged, l
   assert.ok(results.includes(null), 'log line is ignored');
 });
 
-test('graphics lines become display-wide FPS', () => {
+test('graphics lines become display-wide FPS and whole-GPU utilization', () => {
   const samples = fixture('graphics.jsonl').trim().split('\n').flatMap(parseGraphicsLine).map(normalizeSample);
-  assert.ok(samples.every(sample => sample.metric === 'display.fps' && sample.scope === 'display' && sample.pid === null));
-  assert.ok(samples.some(sample => sample.value >= 55));
+  assert.ok(samples.every(sample => sample.pid === null));
+  const fps = samples.filter(sample => sample.metric === 'display.fps'), gpu = samples.filter(sample => sample.metric === 'gpu.utilization');
+  assert.ok(fps.every(sample => sample.scope === 'display') && fps.some(sample => sample.value >= 55));
+  assert.equal(gpu.length, fps.length);
+  assert.ok(gpu.every(sample => sample.scope === 'device' && sample.unit === 'percent' && sample.value > 50 && sample.value < 60));
+});
+
+test('battery monitor lines become temperature in °C and level, plus the charging state', () => {
+  const results = fixture('battery-monitor.jsonl').trim().split('\n').map(parseBatteryLine);
+  assert.equal(results[0], null, 'banner line is ignored');
+  const first = results[1].samples.map(normalizeSample);
+  assert.deepEqual(first.map(sample => [sample.metric, sample.value, sample.unit]), [['device.battery.temperature', 29.39, '°C'], ['device.battery.level', 91, 'percent']]);
+  assert.deepEqual(results.slice(1).map(result => result.charging), [false, false, true, true]);
+  assert.equal(normalizeSample(parseBatteryLine('{"Temperature": 29').samples[0]), null, 'torn line is reported');
+});
+
+test('sysmon threadCount becomes a thread sample when requested', () => {
+  const samples = parseSysmonLine('{"pid": 24195, "cpuUsage": 40.5, "physFootprint": 1000, "threadCount": 48}', 24195).map(normalizeSample);
+  assert.deepEqual(samples.find(sample => sample.metric === 'process.threads'), { metric: 'process.threads', scope: 'process', pid: 24195, value: 48, unit: 'threads', quality: 'ok', source: 'sysmon' });
 });
 
 test('stderr is mapped to Devkit error codes', () => {
@@ -95,11 +114,15 @@ test('streams replay fixtures, keep the PID and report the app exit', async t =>
   const samples = [];
   let exited;
   const ended = new Promise(resolve => { exited = resolve; });
-  const handle = await adapter.startStreams({ deviceId: device, pid: 24195, intervalMs: 300 }, { onSample: sample => samples.push(sample), onEvent: event => { if (event.type === 'process.exited') exited(); } });
-  assert.deepEqual(handle.metrics, ['process.cpu', 'process.memory.footprint', 'display.fps']);
+  const events = [];
+  const handle = await adapter.startStreams({ deviceId: device, pid: 24195, intervalMs: 300 }, { onSample: sample => samples.push(sample), onEvent: event => { events.push(event); if (event.type === 'process.exited') exited(); } });
+  t.after(() => handle.stop());
+  assert.deepEqual(handle.metrics, ['process.cpu', 'process.memory.footprint', 'display.fps', 'gpu.utilization', 'device.battery.temperature', 'device.battery.level']);
   await ended;
   await handle.stop();
   const metrics = new Set(samples.filter(normalizeSample).map(sample => sample.metric));
-  assert.deepEqual([...metrics].sort(), ['display.fps', 'process.cpu', 'process.memory.footprint']);
+  assert.deepEqual([...metrics].sort(), ['device.battery.level', 'device.battery.temperature', 'display.fps', 'gpu.utilization', 'process.cpu', 'process.memory.footprint']);
+  const charging = events.filter(event => event.type === 'battery.charging').map(event => event.charging);
+  assert.deepEqual(charging.slice(0, 2), [false, true], 'only changes of the charging state are reported');
   assert.ok(samples.filter(normalizeSample).filter(sample => sample.pid !== null).every(sample => sample.pid === 24195));
 });

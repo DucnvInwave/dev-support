@@ -1,10 +1,10 @@
-import { METRIC_INFO, MiB, displayValue, metricCadence, summarizeSession } from './perf-tools.js';
+import { METRIC_INFO, MiB, displayValue, metricCadence, summarizeSession, sessionInsights } from './perf-tools.js';
 import { renderTimeline } from './perf-chart.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const metricLabel = metric => METRIC_INFO[metric]?.label || metric;
-const metricClass = metric => /cpu/.test(metric) ? 'perf-metric-cpu' : /memory/.test(metric) ? 'perf-metric-memory' : /fps/.test(metric) ? 'perf-metric-fps' : 'perf-metric-other';
+const metricClass = metric => /cpu/.test(metric) ? 'perf-metric-cpu' : /memory/.test(metric) ? 'perf-metric-memory' : /fps/.test(metric) ? 'perf-metric-fps' : /^gpu\./.test(metric) ? 'perf-metric-gpu' : /temperature/.test(metric) ? 'perf-metric-temp' : /battery\.level/.test(metric) ? 'perf-metric-battery' : 'perf-metric-other';
 const metricOrder = metric => { const index = Object.keys(METRIC_INFO).indexOf(metric); return index < 0 ? 99 : index; };
 const clock = ms => { const total = Math.max(0, Math.floor((ms || 0) / 1000)), h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60; return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 2, '0')}:${String(s).padStart(2, '0')}`; };
 const dateTime = value => value ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
@@ -26,6 +26,7 @@ function eventText(event) {
     case 'process.exited': return ['Ứng dụng đã thoát', 'gap'];
     case 'sample.invalid': return [`Bỏ qua dữ liệu lỗi từ ${metric}`, 'gap'];
     case 'stream.error': return [`Lỗi luồng ${metric}: ${event.message || event.reason}`, 'gap'];
+    case 'battery.charging': return [event.charging ? 'Thiết bị đang sạc pin' : 'Thiết bị không sạc (chạy bằng pin)', ''];
     case 'session.start': return [`Bắt đầu đo (PID ${event.pid})`, ''];
     case 'session.end': return [`Kết thúc: ${END_REASON[event.reason] || event.reason}`, ''];
     default: return [event.type, ''];
@@ -39,7 +40,11 @@ const LANES = {
   'process.memory.footprint': { label: 'Bộ nhớ (footprint)', unit: 'MB', floor: 10 },
   'process.memory.pss': { label: 'Bộ nhớ (PSS)', unit: 'MB', floor: 10 },
   'display.fps': { label: 'FPS màn hình', unit: 'FPS', floor: 60, note: 'toàn màn hình, không riêng app' },
-  'surface.fps': { label: 'FPS khung hình', unit: 'FPS', floor: 60 }
+  'surface.fps': { label: 'FPS khung hình', unit: 'FPS', floor: 60 },
+  'gpu.utilization': { label: 'GPU', unit: '%', floor: 10, note: 'cả GPU, không riêng app' },
+  'device.battery.temperature': { label: 'Nhiệt độ pin', unit: '°C', floor: 40, note: 'cập nhật chậm' },
+  'device.battery.level': { label: 'Mức pin', unit: '%', floor: 100 },
+  'process.threads': { label: 'Số luồng', unit: 'luồng', floor: 10 }
 };
 /** Build timeline lanes from metric → raw points; bytes become MB (1 MB = 1,048,576 bytes). */
 function timelineSeries(entries, { cadence, stale = () => false }) {
@@ -339,6 +344,9 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       const lastT = Math.max(0, ...[...byMetric.values()].map(points => points.at(-1)?.t || 0));
       if (byMetric.size) renderTimeline($('#perf-detail-charts'), { from: 0, to: Math.max(durationMs, lastT, 1000), markers, series: timelineSeries([...byMetric], { cadence: metric => metricCadence(metric, meta.config?.intervalMs || 1000) }) });
       else $('#perf-detail-charts').innerHTML = '<p class="perf-empty">Phiên không có mẫu để vẽ biểu đồ.</p>';
+      const insights = sessionInsights({ samples: data.samples, durationMs, events: data.events });
+      $('#perf-insights').hidden = !insights.length;
+      $('#perf-insights ul').innerHTML = insights.map(item => `<li class="${esc(item.kind)}"><span class="perf-insight-mark" aria-hidden="true">${item.kind === 'warning' ? '!' : item.kind === 'notice' ? 'i' : '✓'}</span><span>${esc(item.text)}</span></li>`).join('');
       $('#perf-detail-events').innerHTML = eventItems(data.events);
     } catch (error) { toast(errorMessage(error), true); }
   }
