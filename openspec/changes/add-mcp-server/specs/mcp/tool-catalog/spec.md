@@ -12,7 +12,7 @@ Mỗi tool SHALL thuộc đúng một nhóm:
 - **Điều khiển**: thay đổi trạng thái trên máy hoặc thiết bị, ví dụ DebugView hay phiên perf.
 - **Gửi ra ngoài**: gửi dữ liệu lên dịch vụ bên ngoài, ví dụ Firebase.
 
-Nhóm điều khiển và nhóm gửi ra ngoài mặc định tắt và được bật riêng trong Cài đặt. Mỗi tool SHALL khai báo annotation MCP `readOnlyHint`, `destructiveHint`, `idempotentHint` và `openWorldHint` đúng với hành vi của nó.
+Nhóm điều khiển và nhóm gửi ra ngoài mặc định tắt và được bật riêng trong trang MCP Server. Mỗi tool SHALL khai báo annotation MCP `readOnlyHint`, `destructiveHint`, `idempotentHint` và `openWorldHint` đúng với hành vi của nó.
 
 #### Scenario: Danh sách tool luôn đầy đủ
 - **WHEN** agent gọi `tools/list` trong lúc nhóm điều khiển đang tắt
@@ -20,7 +20,7 @@ Nhóm điều khiển và nhóm gửi ra ngoài mặc định tắt và được
 
 #### Scenario: Gọi tool của nhóm đang tắt
 - **WHEN** agent gọi `perf_start` trong lúc nhóm điều khiển đang tắt
-- **THEN** tool trả lỗi "Quyền điều khiển qua MCP đang tắt. Bật trong Devkit → Cài đặt → MCP." và không thực hiện thao tác nào
+- **THEN** tool trả lỗi "Quyền điều khiển qua MCP đang tắt. Bật trong Devkit → MCP Server." và không thực hiện thao tác nào
 
 #### Scenario: Bật quyền trong lúc agent đang kết nối
 - **WHEN** người dùng bật nhóm điều khiển trong lúc agent đang kết nối

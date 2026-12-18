@@ -152,14 +152,15 @@ Ngoài ra có phần "Nâng cao" hiện URL HTTP trực tiếp kèm header Beare
 ### 11. Nhật ký hoạt động
 - Nhật ký là một mảng vòng 50 phần tử trong bộ nhớ, không lưu xuống đĩa: `{ at, tool, status: 'ok'|'error'|'denied', args }`.
 - `args` được che các trường `zip_path` (chỉ giữ tên file) và `note` (cắt còn 80 ký tự).
-- `GET /api/mcp` trả về nhật ký này, và giao diện tự làm mới mỗi 5 giây khi đang mở mục MCP.
+- `GET /api/mcp` trả về nhật ký này, và giao diện tự làm mới mỗi 5 giây khi đang mở trang MCP Server.
 
 ### 12. Giao diện
-- Mục MCP là một khối mới trong `#settings-view`, đặt sau `#settings-form`, và bị ẩn khi `webMode`. Khối này gồm:
+- MCP có trang riêng `#mcp-view` (menu AI → **MCP Server**), không nằm trong Cài đặt, và bị ẩn khi `webMode`. Trang gồm:
   - Công tắc bật MCP và hai công tắc nhóm quyền.
   - Ô lệnh Claude Code / Codex, mỗi ô có nút Sao chép.
   - Nút Tạo lại token, có hộp thoại xác nhận.
   - Bảng hoạt động.
+- Cuối trang là danh sách tool theo nhóm quyền (mô tả, tham số, câu ví dụ) và resource, lấy từ `toolGuide()` trong `catalog.mjs` qua `GET /api/mcp`. Câu ví dụ nằm trong `EXAMPLES`, chỉ dùng cho giao diện và không gửi cho agent.
 - Lịch sử thao tác và danh sách phiên perf hiện badge "MCP" khi `origin === 'mcp'`.
 
 ## Risks / Trade-offs

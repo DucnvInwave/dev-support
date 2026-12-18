@@ -55,7 +55,7 @@ test('/mcp: Host, Origin, on/off switch and Bearer token are checked before any 
 
   const off = await call(initialize);
   assert.equal(off.status, 403);
-  assert.match((await off.json()).error.message, /MCP đang tắt\. Bật trong Devkit → Cài đặt → MCP\./);
+  assert.match((await off.json()).error.message, /MCP đang tắt\. Bật trong Devkit → MCP Server\./);
   await admin({ enabled: true });
 
   assert.equal((await call(initialize, { Origin: 'https://evil.example' })).status, 403, 'foreign origin is rejected even with the token');
@@ -86,9 +86,19 @@ test('/mcp: Host, Origin, on/off switch and Bearer token are checked before any 
   assert.equal((await fetch(base + '/api/jobs', { method: 'DELETE', headers: { 'X-Devkit-Token': token } })).status, 403);
 });
 
-test('the Settings page ships the MCP section and its script', async t => {
+test('MCP has its own page (not inside Settings) with its script and tool guide', async t => {
   const { base } = await startDevkit(t);
   const page = await fetch(base + '/').then(r => r.text());
+  assert.match(page, /data-view="mcp"[^>]*>.*MCP Server/, 'menu item');
+  const settings = page.slice(page.indexOf('id="settings-view"'));
+  const mcpView = page.slice(page.indexOf('id="mcp-view"'), page.indexOf('id="settings-view"'));
+  assert.ok(mcpView.includes('id="mcp-settings"') && mcpView.includes('id="mcp-tool-groups"'), 'MCP controls and tool guide live in #mcp-view');
+  assert.ok(!settings.slice(0, settings.indexOf('</section>')).includes('mcp-'), 'Settings no longer contains MCP');
+  const state = await fetch(base + '/api/mcp').then(r => r.json());
+  assert.equal(state.tools.length, 16);
+  assert.ok(state.tools.every(tool => tool.example && tool.description && !tool.description.startsWith('[')));
+  assert.deepEqual(state.tools.find(tool => tool.name === 'job_get').params.map(param => [param.name, param.required]), [['job_id', true], ['tail_lines', false]]);
+  assert.equal(state.resources.length, 2);
   for (const id of ['mcp-settings', 'mcp-enabled', 'mcp-allow-control', 'mcp-allow-external', 'mcp-claude', 'mcp-codex', 'mcp-rotate', 'mcp-activity-rows']) assert.match(page, new RegExp(`id="${id}"`), id);
   const script = await fetch(base + '/mcp-ui.js');
   assert.equal(script.status, 200);

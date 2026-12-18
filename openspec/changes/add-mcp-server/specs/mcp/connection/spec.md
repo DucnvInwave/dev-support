@@ -26,7 +26,7 @@ Trên cài đặt mới, MCP SHALL ở trạng thái tắt. Khi MCP tắt, mọi
 
 #### Scenario: Gọi khi MCP đang tắt
 - **WHEN** client gửi request tới `/mcp` trong lúc MCP đang tắt
-- **THEN** server trả HTTP 403 với thông báo "MCP đang tắt. Bật trong Devkit → Cài đặt → MCP."
+- **THEN** server trả HTTP 403 với thông báo "MCP đang tắt. Bật trong Devkit → MCP Server."
 
 #### Scenario: Tắt MCP khi agent đang kết nối
 - **WHEN** người dùng tắt MCP trong lúc agent đang kết nối
@@ -88,11 +88,11 @@ Hệ thống SHALL kèm một cầu nối stdio. Cầu nối đọc file khám p
 - **WHEN** cầu nối gặp lỗi bất kỳ
 - **THEN** thông tin chẩn đoán chỉ ghi ra stderr; stdout chỉ chứa message JSON-RPC hợp lệ
 
-### Requirement: Mục MCP trong Cài đặt
-Màn hình Cài đặt SHALL có mục MCP gồm: công tắc bật MCP, công tắc cho nhóm quyền điều khiển và nhóm quyền gửi ra ngoài, nút tạo lại token, và lệnh kết nối điền sẵn đường dẫn thực tế của máy cho Claude Code và Codex, mỗi lệnh có nút Sao chép. Các thiết lập này SHALL được lưu riêng, không bị mất khi lưu các cài đặt khác.
+### Requirement: Trang MCP Server
+Devkit SHALL có trang riêng **MCP Server** trong nhóm AI của menu (tìm được bằng Ctrl+K), tách khỏi trang Cài đặt, gồm: công tắc bật MCP, công tắc cho nhóm quyền điều khiển và nhóm quyền gửi ra ngoài, nút tạo lại token, và lệnh kết nối điền sẵn đường dẫn thực tế của máy cho Claude Code và Codex, mỗi lệnh có nút Sao chép. Các thiết lập này SHALL được lưu riêng, không bị mất khi lưu các cài đặt khác.
 
 #### Scenario: Lệnh kết nối cho bản cài Electron
-- **WHEN** người dùng mở mục MCP trên bản cài Electron
+- **WHEN** người dùng mở trang MCP Server trên bản cài Electron
 - **THEN** lệnh Claude Code có dạng `claude mcp add devkit` kèm biến `ELECTRON_RUN_AS_NODE=1`, file thực thi Devkit và đường dẫn cầu nối; còn cấu hình Codex là khối `[mcp_servers.devkit]` cho `~/.codex/config.toml` với `command`, `args` và `env` tương ứng
 
 #### Scenario: Lệnh kết nối khi chạy từ mã nguồn
@@ -107,8 +107,19 @@ Màn hình Cài đặt SHALL có mục MCP gồm: công tắc bật MCP, công t
 - **WHEN** một request thay đổi cấu hình MCP không mang token phiên của giao diện
 - **THEN** server từ chối giống các API ghi hiện có
 
+### Requirement: Hướng dẫn tool trên trang MCP Server
+Trang MCP Server SHALL liệt kê mọi tool theo nhóm quyền, kèm trạng thái của nhóm (luôn bật, đang bật, đang tắt, hoặc MCP đang tắt). Với mỗi tool, trang hiển thị: tên, mô tả, tham số (bắt buộc/tùy chọn) và một câu ví dụ có thể sao chép để nói với agent. Trang cũng SHALL liệt kê các resource. Danh sách SHALL lấy từ cùng nguồn khai báo tool mà agent nhận được.
+
+#### Scenario: Xem tool khi chưa bật quyền điều khiển
+- **WHEN** MCP đang bật nhưng nhóm điều khiển đang tắt
+- **THEN** nhóm Đọc hiển thị "Luôn bật", nhóm Điều khiển hiển thị "Đang tắt", và mọi tool của cả hai nhóm vẫn được liệt kê kèm tham số và ví dụ
+
+#### Scenario: Danh sách khớp với agent
+- **WHEN** một tool mới được thêm vào khai báo tool của MCP
+- **THEN** tool đó xuất hiện trên trang MCP Server mà không cần sửa giao diện
+
 ### Requirement: Nhật ký hoạt động MCP
-Hệ thống SHALL ghi lại 50 lời gọi tool MCP gần nhất, gồm thời điểm, tên tool, kết quả thành công hoặc lỗi, và tham số đã che giá trị nhạy cảm. Mục MCP trong Cài đặt SHALL hiển thị nhật ký này. Nhật ký SHALL NOT chứa token.
+Hệ thống SHALL ghi lại 50 lời gọi tool MCP gần nhất, gồm thời điểm, tên tool, kết quả thành công hoặc lỗi, và tham số đã che giá trị nhạy cảm. Trang MCP Server SHALL hiển thị nhật ký này. Nhật ký SHALL NOT chứa token.
 
 #### Scenario: Agent gọi tool
 - **WHEN** agent gọi `debugview_set` thành công

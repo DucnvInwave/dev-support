@@ -3,7 +3,7 @@
 
 export const SERVER_NAME = 'devkit';
 export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26'];
-export const INSTRUCTIONS = 'Devkit là bộ công cụ local cho Developer/QC: Android (ADB), Firebase DebugView, upload Crashlytics symbols và đo hiệu năng iOS/Android. Gọi devkit_status trước để biết thiết bị đang kết nối. Tác vụ chạy lâu trả về job_id; dùng job_get để xem kết quả, mỗi lần hỏi cách nhau vài giây. Tool [Điều khiển] và [Gửi ra ngoài] chỉ chạy khi người dùng đã bật quyền tương ứng trong Devkit → Cài đặt → MCP.';
+export const INSTRUCTIONS = 'Devkit là bộ công cụ local cho Developer/QC: Android (ADB), Firebase DebugView, upload Crashlytics symbols và đo hiệu năng iOS/Android. Gọi devkit_status trước để biết thiết bị đang kết nối. Tác vụ chạy lâu trả về job_id; dùng job_get để xem kết quả, mỗi lần hỏi cách nhau vài giây. Tool [Điều khiển] và [Gửi ra ngoài] chỉ chạy khi người dùng đã bật quyền tương ứng trong Devkit → MCP Server.';
 
 export const GROUP_LABELS = { read: 'Đọc', control: 'Điều khiển', external: 'Gửi ra ngoài' };
 
@@ -46,10 +46,38 @@ export const TOOLS = [
   tool('config_read', 'read', 'Đọc cấu hình Claude/Codex', 'Đọc file cấu hình Claude Code hoặc Codex trên máy này. Giá trị bí mật (token, key, password…) được ẩn. Không có tool ghi file cấu hình.', object({ id: string('File cần đọc.', { enum: ['claude-json', 'claude-settings', 'codex-config', 'codex-auth'] }) }, ['id']))
 ];
 
+/** Sample requests shown in Devkit (not sent to agents). */
+export const EXAMPLES = {
+  "devkit_status": "Kiểm tra Devkit đang thấy những điện thoại nào.",
+  "debugview_get": "DebugView trên máy test đang bật cho app nào?",
+  "debugview_set": "Bật Firebase DebugView cho com.amanotes.pamadancingroad.",
+  "debugview_clear": "Tắt Firebase DebugView trên điện thoại.",
+  "symbols_upload": "Upload D:\\build\\symbols.zip lên Crashlytics rồi báo kết quả.",
+  "jobs_list": "Liệt kê 5 thao tác gần nhất trong Devkit.",
+  "job_get": "Xem log của lần upload symbols vừa rồi.",
+  "perf_list_apps": "Liệt kê app trên điện thoại Android để chọn app cần đo.",
+  "perf_start": "Đo hiệu năng Dancing Road trên Android, ghi chú \"Gameplay 10 bài\".",
+  "perf_marker": "Đặt marker \"Show Ads\".",
+  "perf_stop": "Dừng phiên đo và tóm tắt kết quả.",
+  "perf_live": "CPU và FPS hiện tại của phiên đang đo là bao nhiêu?",
+  "perf_sessions": "Liệt kê các phiên đo hiệu năng gần đây.",
+  "perf_summary": "Tóm tắt phiên đo mới nhất, có điểm nào đáng lo không?",
+  "perf_compare": "So sánh hai phiên đo gần nhất, build mới có nặng hơn không?",
+  "config_read": "Đọc ~/.codex/config.toml xem đang cấu hình MCP server nào."
+};
+
 export const RESOURCE_TEMPLATES = [
   { uriTemplate: 'devkit://perf/session/{id}', name: 'perf-session', title: 'Phiên đo hiệu năng', description: 'Tóm tắt một phiên đo đã kết thúc (giống perf_summary).', mimeType: 'application/json' },
   { uriTemplate: 'devkit://jobs/{id}/log', name: 'job-log', title: 'Log job', description: 'Toàn bộ log của một job trong Lịch sử thao tác.', mimeType: 'text/plain' }
 ];
+
+/** Tool details for the Devkit MCP page: group, plain description, parameters and an example request. */
+export const toolGuide = () => TOOLS.map(({ name, title, group, description, inputSchema }) => ({
+  name, title, group,
+  description: description.replace(/^\[[^\]]+\] /, ''),
+  params: Object.entries(inputSchema.properties || {}).map(([key, rule]) => ({ name: key, required: (inputSchema.required || []).includes(key), description: rule.description || '', enum: rule.enum })),
+  example: EXAMPLES[name] || ''
+}));
 
 /** Tool list as sent in tools/list (without Devkit-only fields). */
 export const toolList = () => TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));

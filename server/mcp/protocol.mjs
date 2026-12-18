@@ -4,7 +4,7 @@ import { TOOLS, RESOURCE_TEMPLATES, PROTOCOL_VERSIONS, SERVER_NAME, INSTRUCTIONS
 export const ERRORS = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, invalidParams: -32602, internal: -32603 };
 const ACTIVITY_SIZE = 50;
 
-export const permissionMessage = group => `Quyền ${GROUP_LABELS[group].toLowerCase()} qua MCP đang tắt. Bật trong Devkit → Cài đặt → MCP.`;
+export const permissionMessage = group => `Quyền ${GROUP_LABELS[group].toLowerCase()} qua MCP đang tắt. Bật trong Devkit → MCP Server.`;
 
 /** Recent tool calls for the Settings page. In memory only; arguments are trimmed. */
 export function createActivityLog(size = ACTIVITY_SIZE) {

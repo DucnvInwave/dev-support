@@ -5,8 +5,9 @@ import { createDiscovery, discoveryPath } from './discovery.mjs';
 import { createProtocol, ERRORS } from './protocol.mjs';
 import { createTools } from './tools.mjs';
 import { connectionCommands, bridgeLaunch } from './connection.mjs';
+import { toolGuide, RESOURCE_TEMPLATES } from './catalog.mjs';
 
-export const MCP_DISABLED = 'MCP đang tắt. Bật trong Devkit → Cài đặt → MCP.';
+export const MCP_DISABLED = 'MCP đang tắt. Bật trong Devkit → MCP Server.';
 const MAX_BODY = 64 * 1024;
 
 /**
@@ -34,7 +35,7 @@ export async function createMcpService({ dataDir, appVersion = '', instance = ra
     /** Called once the HTTP server listens; the port is only known then. */
     async listening(origin) { endpoint = `${origin}/mcp`; await syncDiscovery().catch(error => console.error('MCP discovery:', error.message)); },
     adminState() {
-      return { ...config.snapshot(), endpoint, token: config.token, discoveryFile: discovery.file, connect: connectionCommands({ launch: bridgeLaunch({ env }), endpoint, token: config.token }), activity: protocol.activity.list() };
+      return { ...config.snapshot(), endpoint, token: config.token, discoveryFile: discovery.file, connect: connectionCommands({ launch: bridgeLaunch({ env }), endpoint, token: config.token }), tools: toolGuide(), resources: RESOURCE_TEMPLATES, activity: protocol.activity.list() };
     },
     async adminUpdate(input) {
       await config.update(input);
@@ -45,7 +46,7 @@ export async function createMcpService({ dataDir, appVersion = '', instance = ra
     async handleHttp(req, res, { allowedOrigins }) {
       if (req.headers.origin && !allowedOrigins.includes(req.headers.origin)) return send(res, 403, rpcError(ERRORS.invalidRequest, 'Origin không được phép.'));
       if (!config.enabled) return send(res, 403, rpcError(ERRORS.invalidRequest, MCP_DISABLED));
-      if (!config.checkAuthorization(req.headers.authorization)) return send(res, 401, rpcError(ERRORS.invalidRequest, 'Token MCP không hợp lệ. Sao chép lại lệnh kết nối trong Devkit → Cài đặt → MCP.'), { 'WWW-Authenticate': 'Bearer' });
+      if (!config.checkAuthorization(req.headers.authorization)) return send(res, 401, rpcError(ERRORS.invalidRequest, 'Token MCP không hợp lệ. Sao chép lại lệnh kết nối trong Devkit → MCP Server.'), { 'WWW-Authenticate': 'Bearer' });
       if (req.method !== 'POST') return send(res, 405, rpcError(ERRORS.invalidRequest, 'Chỉ hỗ trợ POST.'), { Allow: 'POST' });
       const chunks = []; let size = 0;
       for await (const chunk of req) { size += chunk.length; if (size > MAX_BODY) return send(res, 413, rpcError(ERRORS.invalidRequest, 'Request MCP quá lớn.')); chunks.push(chunk); }

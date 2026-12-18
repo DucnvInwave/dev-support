@@ -27,6 +27,7 @@ const views = {
   json: ['JSON Formatter', 'JSON Formatter', 'Ba góc nhìn cho cùng một nội dung: JSON gốc, bản định dạng và thông tin dễ đọc.', 'code'],
   csv: ['CSV Viewer', 'CSV Viewer', 'Mở file CSV, tìm nội dung và sắp xếp dữ liệu trong một bảng rõ ràng.', 'table'],
   config: ['Config Editor', 'Config Editor', 'Sửa file cấu hình của Claude Code và Codex trên máy này. Định dạng được kiểm tra trước khi lưu.', 'sliders'],
+  mcp: ['MCP Server', 'MCP cho Claude Code & Codex', 'Kết nối agent AI trên máy này với Devkit và xem các tool agent dùng được.', 'spark'],
   rc: ['RC Sandbox', 'RC Sandbox', 'Soạn thử condition và A/B test Remote Config của Dancing Road mà không đụng vào Firebase, rồi gửi sang máy test.', 'flask'],
   history: ['Lịch sử hoạt động', 'Những việc bạn đã thực hiện', 'Xem lại các thao tác và chọn một hoạt động để đọc kết quả chi tiết.', 'clock'],
   devices: ['Thiết bị kết nối', 'Điện thoại đã sẵn sàng chưa', 'Kết nối điện thoại Android bằng cáp USB. Các thiết bị được tìm thấy sẽ xuất hiện bên dưới.', 'phone'],
@@ -159,11 +160,12 @@ function navigate(view, scroll = true) {
   if (view === 'csv') openCSVViewer();
   $('#perf-view').hidden = view !== 'perf';
   if (view === 'perf') openPerfMonitor(); else perfMonitor?.then(monitor => monitor?.hide());
-  $('#console-panel').hidden = ['json', 'csv', 'config', 'rc', 'perf'].includes(view) || !state.selectedJob;
+  $('#console-panel').hidden = ['json', 'csv', 'config', 'rc', 'perf', 'mcp'].includes(view) || !state.selectedJob;
   $('#devices-view').hidden = view !== 'devices';
   $('#settings-view').hidden = view !== 'settings';
-  if (view === 'settings') mcpSettings.show(); else mcpSettings.hide();
-  $('#activity-layout').hidden = ['settings', 'devices', 'json', 'csv', 'config', 'rc', 'perf'].includes(view) || (webMode && view !== 'history');
+  $('#mcp-view').hidden = view !== 'mcp';
+  if (view === 'mcp') mcpSettings.show(); else mcpSettings.hide();
+  $('#activity-layout').hidden = ['settings', 'devices', 'json', 'csv', 'config', 'rc', 'perf', 'mcp'].includes(view) || (webMode && view !== 'history');
   $('#activity-layout').classList.toggle('history-mode', view === 'history');
   $('#environment-panel').hidden = webMode || view === 'history';
   $('#all-history').hidden = view === 'history';

@@ -174,7 +174,7 @@ Devkit có sẵn MCP server để agent AI trên **cùng máy** (Claude Code, Co
 
 **Bật và kết nối**
 
-1. Mở **Cài đặt → MCP cho Claude Code và Codex**, tick **Bật MCP**. MCP mặc định tắt.
+1. Mở trang **MCP Server** (nhóm AI trên menu), tick **Bật MCP**. MCP mặc định tắt. Phần cuối trang liệt kê từng tool, tham số và câu ví dụ để nói với agent.
 2. Sao chép lệnh **Claude Code** và chạy một lần trong terminal. Với **Codex**, dán khối `[mcp_servers.devkit]` vào `~/.codex/config.toml`.
 3. Khởi động lại Claude Code hoặc Codex.
 
@@ -192,7 +192,7 @@ Resource: `devkit://perf/session/{id}` (tóm tắt phiên đo) và `devkit://job
 
 - Tool đo hiệu năng chỉ trả số liệu tóm tắt (min/mean/median/p95/max, chênh lệch giữa hai phiên), không trả toàn bộ mẫu.
 - Mỗi lúc chỉ chạy một lệnh và một phiên đo, dù lệnh/phiên đó do giao diện hay agent tạo. Job và phiên do agent tạo có nhãn **MCP** trong Lịch sử và Check performance.
-- Mục MCP trong Cài đặt có bảng **Hoạt động MCP gần đây**, liệt kê 50 lời gọi gần nhất, kể cả lời gọi bị từ chối vì chưa bật quyền. Bảng chỉ lưu trong bộ nhớ.
+- Trang MCP Server có bảng **Hoạt động MCP gần đây**, liệt kê 50 lời gọi gần nhất, kể cả lời gọi bị từ chối vì chưa bật quyền. Bảng chỉ lưu trong bộ nhớ.
 - Không có tool ghi file cấu hình hay dùng RC Sandbox. `config_read` ẩn token, key, password…, còn với `~/.codex/auth.json` thì ẩn toàn bộ giá trị.
 
 **Bảo mật**
