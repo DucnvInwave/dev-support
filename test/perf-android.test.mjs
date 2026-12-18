@@ -12,7 +12,8 @@ import {
 import { createAndroidAdapter } from '../server/perf/android-adapter.mjs';
 import { normalizeSample, displayValue } from '../public/perf-tools.js';
 
-const fixture = name => readFileSync(new URL(`./fixtures/perf/android/${name}`, import.meta.url), 'utf8');
+// Git on Windows checks fixtures out with CRLF; adb output reaching the parsers is LF (the adapter strips \r).
+const fixture = name => readFileSync(new URL(`./fixtures/perf/android/${name}`, import.meta.url), 'utf8').replace(/\r/g, '');
 const PKG = 'com.amanotes.pamadancingroad';
 
 test('adb devices and getprop', () => {
@@ -102,7 +103,7 @@ test('adb errors map to Devkit codes', () => {
 const FAKE_ADB = `
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-const dir = process.env.FIXTURES, read = name => readFileSync(path.join(dir, name), 'utf8');
+const dir = process.env.FIXTURES, read = name => readFileSync(path.join(dir, name), 'utf8').replace(/\\r/g, '');
 const args = process.argv.slice(2), script = args.at(-1) || '';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const out = text => process.stdout.write(text.endsWith('\\n') ? text : text + '\\n');
