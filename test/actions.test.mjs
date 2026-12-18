@@ -11,11 +11,12 @@ const ZIP = Buffer.from('504b030414000000', 'hex');
 
 async function setup(t, { run } = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'devkit-actions-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const firebase = path.join(dir, 'firebase.js');
   await writeFile(firebase, '// fake firebase CLI');
   const calls = [];
   const jobs = await createJobStore({ file: path.join(dir, 'history.json') });
+  // Wait for pending history writes before removing the folder (ENOTEMPTY otherwise).
+  t.after(async () => { await jobs.settle(); await rm(dir, { recursive: true, force: true }); });
   const actions = createActions({
     jobs, dataDir: dir, getSettings: () => ({}),
     findTools: async () => ({ adb: 'adb', firebase }),

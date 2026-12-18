@@ -183,7 +183,8 @@ test('perf_sessions, perf_summary and perf_compare return summaries only', async
   assert.ok(!JSON.stringify(summary).includes('"samples"'));
   const compared = await handlers.perf_compare({ session_a: ids[0], session_b: ids[1] });
   const cpu = compared.metrics['process.cpu'];
-  assert.equal(cpu.mean.delta, Math.round((cpu.mean.b - cpu.mean.a) * 100) / 100);
+  // delta is rounded from the raw means, so it may differ from (rounded b − rounded a) by one rounding step.
+  assert.ok(Math.abs(cpu.mean.delta - (cpu.mean.b - cpu.mean.a)) <= 0.0101, JSON.stringify(cpu.mean));
   assert.deepEqual(compared.warnings, []);
   await assert.rejects(handlers.perf_summary({ session_id: '00000000-0000-4000-8000-000000000000' }), { code: 'SESSION_NOT_FOUND' });
   const resource = await resources.read(`devkit://perf/session/${ids[0]}`);
