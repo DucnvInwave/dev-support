@@ -7,7 +7,7 @@ Cho Developer/QC chuẩn bị thiết bị iOS hoặc Android để đo hiệu n
 ## ADDED Requirements
 
 ### Requirement: Phát hiện công cụ đo theo nền tảng
-Hệ thống SHALL tự tìm công cụ cần cho từng nền tảng: `pymobiledevice3` cho iOS (theo đường dẫn trong Cài đặt, PATH hoặc Python module) và ADB đang có cho Android. Hệ thống SHALL báo rõ công cụ nào thiếu kèm hướng dẫn cài, và SHALL NOT tự cài, tự nâng cấp hay chạy lệnh với quyền admin.
+Hệ thống SHALL tự tìm công cụ cần cho từng nền tảng: `pymobiledevice3` cho iOS (theo đường dẫn trong Cài đặt, PATH hoặc Python module) và ADB đang có cho Android. Hệ thống SHALL báo rõ công cụ nào thiếu kèm hướng dẫn cài. Hệ thống SHALL NOT tự cài hay tự nâng cấp khi người dùng chưa bấm nút cài, và SHALL NOT chạy lệnh với quyền admin.
 
 #### Scenario: Đường dẫn tùy chỉnh không hợp lệ
 - **WHEN** người dùng lưu đường dẫn `pymobiledevice3` chứa ký tự xuống dòng, ký tự null hoặc dài hơn 2048 ký tự
@@ -18,11 +18,11 @@ Hệ thống SHALL tự tìm công cụ cần cho từng nền tảng: `pymobile
 - **THEN** người dùng vẫn chọn và đo được thiết bị Android mà không phải qua bước kiểm tra Python
 
 ### Requirement: Kiểm tra Python cho iOS
-Khi người dùng chọn hoặc làm mới thiết bị iOS, hệ thống SHALL kiểm tra trên máy tính: có Python 3 chạy được không, phiên bản có đạt mức tối thiểu không, và đã có `pymobiledevice3` chưa. Kết quả SHALL hiện thành checklist có phiên bản đã phát hiện. Hệ thống SHALL NOT tự cài Python hoặc package, và SHALL chặn bước kiểm tra thiết bị iOS cho tới khi đạt.
+Khi người dùng chọn hoặc làm mới thiết bị iOS, hệ thống SHALL kiểm tra trên máy tính: có Python 3 chạy được không, phiên bản có đạt mức tối thiểu không, và đã có `pymobiledevice3` chưa. Kết quả SHALL hiện thành checklist có phiên bản đã phát hiện. Hệ thống SHALL chặn bước kiểm tra thiết bị iOS cho tới khi đạt.
 
 #### Scenario: Máy chưa có Python
 - **WHEN** người dùng chọn thiết bị iOS và không tìm thấy Python 3 chạy được
-- **THEN** checklist báo "Chưa có Python", kèm hướng dẫn cài theo hệ điều hành (Windows: python.org với tùy chọn "Add python.exe to PATH" hoặc `winget install Python.Python.3.12`; macOS: `brew install python` hoặc python.org), có nút mở trang tải, nút Kiểm tra lại, và lưu ý khởi động lại Devkit sau khi cài
+- **THEN** checklist báo "Chưa có Python", kèm hướng dẫn cài theo hệ điều hành (Windows: winget hoặc python.org với tùy chọn "Add python.exe to PATH"; macOS: Homebrew hoặc python.org), lệnh có nút Sao chép, link mở trang tải, nút Kiểm tra lại, và lưu ý mở lại Devkit nếu vẫn chưa thấy Python sau khi cài
 
 #### Scenario: Lệnh python giả của Windows
 - **WHEN** trên Windows, lệnh `python` chỉ là lối tắt Microsoft Store (App Execution Alias) và không trả về phiên bản Python
@@ -43,6 +43,29 @@ Khi người dùng chọn hoặc làm mới thiết bị iOS, hệ thống SHALL
 #### Scenario: Kiểm tra lại sau khi cài
 - **WHEN** người dùng cài xong Python hoặc `pymobiledevice3` rồi bấm Kiểm tra lại
 - **THEN** hệ thống chạy lại việc phát hiện, không dùng kết quả cũ trong cache, và cập nhật checklist
+
+### Requirement: Cài Python và pymobiledevice3 bằng một nút bấm
+Khi checklist iOS báo thiếu Python hoặc `pymobiledevice3`, hệ thống SHALL hiện nút cài. Lệnh cài SHALL do server dựng lại từ một lần kiểm tra mới, chỉ chạy khi người dùng bấm, chạy với quyền người dùng hiện tại, ghi log vào Lịch sử thao tác, và SHALL NOT chạy khi đang có phiên đo. Sau khi cài, hệ thống SHALL kiểm tra lại, kể cả tìm Python trong các thư mục cài mặc định.
+
+#### Scenario: Windows có winget
+- **WHEN** máy Windows chưa có Python và `winget --version` chạy được
+- **THEN** checklist có nút "Cài Python bằng winget"; bấm nút thì Devkit chạy `winget install --id Python.Python.3.13 --scope user`, kiểm tra lại và hiện bước cài pymobiledevice3
+
+#### Scenario: Windows không có winget
+- **WHEN** máy Windows chưa có Python và không tìm thấy hoặc không chạy được winget
+- **THEN** checklist không có nút cài, báo rõ máy chưa có winget nên Devkit không tự cài được, và đề xuất link trang chủ python.org để người dùng tự tải bộ cài
+
+#### Scenario: macOS không có Homebrew
+- **WHEN** máy Mac chưa có Python và không có Homebrew
+- **THEN** checklist không có nút cài, báo lý do và đưa link python.org
+
+#### Scenario: Cài pymobiledevice3 bằng nút bấm
+- **WHEN** Python đạt yêu cầu nhưng thiếu `pymobiledevice3` và người dùng bấm "Cài pymobiledevice3"
+- **THEN** Devkit chạy `<python đã phát hiện> -m pip install -U pymobiledevice3` (thử lại với `--user` nếu Python từ chối cài chung theo PEP 668 hoặc không có quyền ghi), kiểm tra lại, và nếu thành công thì tìm thiết bị iOS ngay mà không cần mở lại app
+
+#### Scenario: Cài thất bại
+- **WHEN** lệnh cài kết thúc lỗi
+- **THEN** trang hiện vài dòng cuối của log kèm lời nhắc xem chi tiết ở Lịch sử thao tác, và checklist vẫn giữ hướng dẫn cài thủ công
 
 ### Requirement: Liệt kê thiết bị iOS và Android
 Hệ thống SHALL liệt kê thiết bị iOS kết nối USB (tên/model, phiên bản iOS, trạng thái kết nối) và thiết bị Android từ ADB trong cùng một danh sách có nhãn nền tảng. Mã định danh thiết bị hiển thị trên UI SHALL được rút gọn (không hiện UDID/serial đầy đủ).

@@ -9,7 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { listConfigFiles, readConfigFile, saveConfigFile, latestBackup, ConfigConflictError, MAX_CONFIG_BYTES } from './config-files.mjs';
 import { createPerfService, perfConfig } from './perf/index.mjs';
-import { validToolPath } from './perf/ios-tools.mjs';
+import { validToolPath, installIosTool } from './perf/ios-tools.mjs';
 import { APP_ID, resolveTools, execute, inspectJava, parseDevices, debugArgs, firebaseInvocation, launchMacMonitor, stopCommands, validateZip, validSerial, validAppId } from './tools.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -179,6 +179,15 @@ const server = http.createServer(async (req, res) => {
         }); return json(res, 202, job);
       }
       if (url.pathname.startsWith('/api/rc/')) return await proxyRc(req, res, url);
+      if (req.method === 'POST' && url.pathname === '/api/perf/tools/install') {
+        const input = await body(req);
+        const target = ['python', 'pmd3'].includes(input.target) ? input.target : null;
+        if (!target) throw new Error('Không rõ cần cài gì.');
+        if (perf.sessions.busy) throw new Error('Đang có phiên đo hiệu năng. Dừng phiên đo trước khi cài công cụ.');
+        const title = target === 'python' ? 'Cài Python cho đo iOS' : 'Cài pymobiledevice3 cho đo iOS';
+        const job = startJob('perf-install', title, title, log => installIosTool(target, settings, { log }));
+        return json(res, 202, job);
+      }
       if (await perf.handle(req, res, url, { json, body })) return;
       if (req.method === 'DELETE' && url.pathname === '/api/jobs') {
         if (jobs.some(j => j.status === 'running')) throw new Error('Không thể xóa lịch sử khi có lệnh đang chạy.');

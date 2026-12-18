@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkIosTools, parsePythonVersion, PYTHON_MIN } from '../server/perf/ios-tools.mjs';
+import { checkIosTools, installIosTool, knownPythonPaths, parsePythonVersion, PYTHON_MIN, WINGET_PYTHON_ID } from '../server/perf/ios-tools.mjs';
 import { createAdapters, perfConfig, validBundleId } from '../server/perf/index.mjs';
 
 // Fake runner: maps "file args..." to { code, output } or throws ENOENT.
@@ -27,11 +27,11 @@ test('parsePythonVersion accepts only real "Python x.y.z" output', () => {
 test('no Python: reports PYTHON_MISSING with OS specific install help and blocks the device check', async () => {
   for (const platform of ['win32', 'darwin']) {
     const system = fakeSystem([], {});
-    const result = await checkIosTools({}, { platform, ...system });
+    const result = await checkIosTools({}, { platform, ...system, known: [] });
     assert.equal(result.ready, false);
     const python = result.checks.find(check => check.key === 'python');
     assert.equal(python.code, 'PYTHON_MISSING');
-    assert.match(python.help.commands[0], platform === 'win32' ? /winget install Python\.Python\.3/ : /brew install python/);
+    assert.match(python.help.commands[0], platform === 'win32' ? /winget install --id Python\.Python\.3\.\d+ --exact --scope user/ : /brew install python/);
     assert.match(python.help.links[0].url, /^https:\/\/www\.python\.org\/downloads\//);
     assert.match(python.help.restart, /mở lại/);
     if (platform === 'win32') assert.match(python.help.summary, /Add python\.exe to PATH/);
@@ -112,4 +112,98 @@ test('perf settings fall back to defaults when missing or out of range', () => {
 test('bundle ids must be reverse-DNS and cannot start an option', () => {
   for (const ok of ['com.amanotes.pamadancingroad', 'com.company.my-app', 'vn.game_1.x']) assert.equal(validBundleId(ok), true, ok);
   for (const bad of ['-com.x', 'single', 'com..x', 'com.x;rm', 'com.x y', '', null, 'a.'.repeat(200)]) assert.equal(validBundleId(bad), false, String(bad));
+});
+
+const WINGET = 'C:\\Users\\qc\\AppData\\Local\\Microsoft\\WindowsApps\\winget.exe', BREW = '/opt/homebrew/bin/brew';
+const NEW_PY = 'C:\\Users\\qc\\AppData\\Local\\Programs\\Python\\Python313\\python.exe';
+
+test('missing Python offers an install button when winget / Homebrew works', async () => {
+  for (const [platform, name, file, label] of [['win32', 'winget', WINGET, /winget/], ['darwin', 'brew', BREW, /Homebrew/]]) {
+    const system = fakeSystem([[`${file} --version`, { code: 0, output: 'v1.9' }]], { [name]: file });
+    const help = (await checkIosTools({}, { platform, ...system, known: [] })).checks[0].help;
+    assert.equal(help.install.target, 'python');
+    assert.match(help.install.label, label);
+    assert.equal(help.unavailable, undefined);
+  }
+});
+
+test('Windows without winget explains why and points to python.org instead of a button', async () => {
+  const system = fakeSystem([], {});
+  const help = (await checkIosTools({}, { platform: 'win32', ...system, known: [], env: {} })).checks[0].help;
+  assert.equal(help.install, undefined);
+  assert.match(help.unavailable, /chưa có winget/);
+  assert.match(help.unavailable, /python\.org/);
+  assert.match(help.links[0].url, /^https:\/\/www\.python\.org\/downloads\/windows\/$/);
+});
+
+test('a winget that fails to run counts as missing', async () => {
+  const system = fakeSystem([[`${WINGET} --version`, { code: 1, output: 'broken' }]], { winget: WINGET });
+  const help = (await checkIosTools({}, { platform: 'win32', ...system, known: [] })).checks[0].help;
+  assert.equal(help.install, undefined);
+  assert.ok(help.unavailable);
+});
+
+test('missing pymobiledevice3 offers an install button', async () => {
+  const system = fakeSystem([[`${PY} -3 --version`, { code: 0, output: 'Python 3.12.4' }], [`${PY} -3 ${probe}`, { code: 1, output: '' }]], { py: PY });
+  const pmd3 = (await checkIosTools({}, { platform: 'win32', ...system, known: [] })).checks[1];
+  assert.deepEqual(pmd3.help.install, { target: 'pmd3', label: 'Cài pymobiledevice3', command: 'py -3 -m pip install -U pymobiledevice3' });
+});
+
+test('a Python installed while Devkit runs is found in its usual folder without restarting', async () => {
+  const system = fakeSystem([[`${NEW_PY} --version`, { code: 0, output: 'Python 3.13.1' }], [`${NEW_PY} ${probe}`, { code: 0, output: '4.20.0' }]], { other: NEW_PY });
+  const result = await checkIosTools({}, { platform: 'win32', ...system, known: [NEW_PY] });
+  assert.equal(result.ready, true);
+  assert.equal(result.invocation.file, NEW_PY);
+});
+
+test('knownPythonPaths lists newest per-user installs first on Windows', async () => {
+  const list = async dir => dir.endsWith('Programs\\Python') ? ['Python39', 'Launcher', 'Python313'] : [];
+  const paths = await knownPythonPaths('win32', { LOCALAPPDATA: 'C:\\L', ProgramFiles: 'C:\\P' }, list);
+  assert.deepEqual(paths, ['C:\\L\\Python\\bin\\python.exe', 'C:\\L\\Programs\\Python\\Python313\\python.exe', 'C:\\L\\Programs\\Python\\Python39\\python.exe']);
+  assert.ok((await knownPythonPaths('darwin')).includes('/opt/homebrew/bin/python3'));
+});
+
+test('installIosTool runs winget per-user, then rechecks', async () => {
+  const table = [[`${WINGET} --version`, { code: 0, output: 'v1.9' }]];
+  const system = fakeSystem(table, { winget: WINGET, other: NEW_PY });
+  const realRun = system.run;
+  system.run = async (file, args, options) => {
+    if (file === WINGET && args[0] === 'install') { table.push([`${NEW_PY} --version`, { code: 0, output: 'Python 3.13.1' }]); return { code: 0, output: 'Successfully installed' }; }
+    return realRun(file, args, options);
+  };
+  const logs = [];
+  const result = await installIosTool('python', {}, { platform: 'win32', ...system, known: [NEW_PY], log: text => logs.push(text) });
+  assert.equal(result.code, 0);
+  assert.ok(logs.join('').includes(`--id ${WINGET_PYTHON_ID} --exact --scope user`));
+  assert.match(logs.join(''), /Python 3\.13\.1/);
+});
+
+test('installIosTool refuses to install Python without winget and never takes a command from the caller', async () => {
+  const system = fakeSystem([], {});
+  await assert.rejects(installIosTool('python', {}, { platform: 'win32', ...system, known: [], env: {} }), /chưa có winget/);
+  await assert.rejects(installIosTool('rm -rf /', {}, { platform: 'win32', ...system }), /Không rõ/);
+});
+
+test('installIosTool retries pip with --user when Homebrew Python is externally managed', async () => {
+  const PY3 = '/opt/homebrew/bin/python3';
+  let installed = false;
+  const system = fakeSystem([[`${PY3} --version`, { code: 0, output: 'Python 3.13.1' }]], { python3: PY3 });
+  const realRun = system.run, pipCalls = [];
+  system.run = async (file, args, options) => {
+    if (args.join(' ').includes('importlib.metadata')) return installed ? { code: 0, output: '4.20.0' } : { code: 1, output: '' };
+    if (args.includes('pip')) {
+      pipCalls.push(args.slice(args.indexOf('install')).join(' '));
+      if (!args.includes('--user')) return { code: 1, output: 'error: externally-managed-environment' };
+      installed = true; return { code: 0, output: 'Successfully installed pymobiledevice3' };
+    }
+    return realRun(file, args, options);
+  };
+  const result = await installIosTool('pmd3', {}, { platform: 'darwin', ...system, known: [] });
+  assert.equal(result.code, 0);
+  assert.deepEqual(pipCalls, ['install -U pymobiledevice3', 'install -U --user --break-system-packages pymobiledevice3']);
+});
+
+test('installIosTool for pymobiledevice3 needs Python first', async () => {
+  const system = fakeSystem([], {});
+  await assert.rejects(installIosTool('pmd3', {}, { platform: 'darwin', ...system, known: [] }), /Cần cài Python trước/);
 });

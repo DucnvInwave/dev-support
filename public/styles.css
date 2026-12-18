@@ -674,6 +674,9 @@ body.dark .perf-check-icon.fail { background: #4a3029; color: #f0ae97; }
 .perf-command code { flex: 1; overflow-wrap: anywhere; }
 .perf-command .icon-button { min-width: 32px; min-height: 32px; padding: 6px; }
 .perf-help a { color: inherit; font-weight: 600; }
+.perf-install { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.perf-install span { font-size: 13px; }
+.perf-help-warning { padding: 8px 10px; border-radius: 8px; background: var(--surface); color: var(--text) !important; border: 1px solid var(--border); }
 .perf-devices { display: grid; gap: 8px; }
 .perf-device { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 14px; }
 .perf-device:hover { border-color: var(--primary); }

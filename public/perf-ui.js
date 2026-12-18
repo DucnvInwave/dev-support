@@ -51,7 +51,7 @@ function timelineSeries(entries, { cadence, stale = () => false }) {
 
 export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store }) {
   const $ = selector => document.querySelector(selector);
-  const state = { tab: 'record', visible: false, platforms: [], selected: null, check: null, apps: [], process: null, live: null, pollTimer: null, polling: false, sessions: [], detail: null, devicesLoading: false, starting: false };
+  const state = { installing: null, tab: 'record', visible: false, platforms: [], selected: null, check: null, apps: [], process: null, live: null, pollTimer: null, polling: false, sessions: [], detail: null, devicesLoading: false, starting: false };
 
   function status(message, kind = '') { $('#perf-status').textContent = message; $('#perf-status').className = 'json-status' + (kind ? ' ' + kind : ''); $('#perf-status').hidden = !message; }
   const errorMessage = error => [error.message, error.data?.help].filter(Boolean).join(' ');
@@ -59,7 +59,11 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
   // ---- Step 1: tools and devices ------------------------------------------------
   function checkMarkup(check) {
     const mark = { pass: '✓', fail: '!', blocked: '…', unknown: '?' }[check.status] || '?';
-    const help = check.help ? `<div class="perf-help">${check.help.summary ? `<p>${esc(check.help.summary)}</p>` : ''}${(check.help.commands || []).map(command => `<div class="perf-command"><code>${esc(command)}</code><button type="button" class="icon-button" data-copy-text="${esc(command)}" aria-label="Sao chép lệnh">${icon('copy')}</button></div>`).join('')}${(check.help.links || []).map(link => `<p><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)} ${icon('external')}</a></p>`).join('')}${check.help.restart ? `<p>${esc(check.help.restart)}</p>` : ''}</div>` : '';
+    const install = check.help?.install ? `<div class="perf-install"><button type="button" class="button button-lime" data-perf-install="${esc(check.help.install.target)}"${state.installing ? ' disabled' : ''}>${icon('download')}<span>${esc(state.installing === check.help.install.target ? 'Đang cài…' : check.help.install.label)}</span></button><span>Devkit chạy lệnh bên dưới giúp bạn, log xem ở Lịch sử thao tác.</span></div>` : '';
+    const unavailable = check.help?.unavailable ? `<p class="perf-help-warning"><strong>Không tự cài được.</strong> ${esc(check.help.unavailable)}</p>` : '';
+    // Without winget / Homebrew their command would not work either, so only the download link is shown.
+    const commands = check.help?.unavailable ? [] : check.help?.commands || [];
+    const help = check.help ? `<div class="perf-help">${unavailable}${check.help.summary && !unavailable ? `<p>${esc(check.help.summary)}</p>` : ''}${install}${commands.map(command => `<div class="perf-command"><code>${esc(command)}</code><button type="button" class="icon-button" data-copy-text="${esc(command)}" aria-label="Sao chép lệnh">${icon('copy')}</button></div>`).join('')}${(check.help.links || []).map(link => `<p><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)} ${icon('external')}</a></p>`).join('')}${check.help.restart ? `<p>${esc(check.help.restart)}</p>` : ''}</div>` : '';
     return `<div class="perf-check"><span class="perf-check-icon ${esc(check.status)}" aria-hidden="true">${mark}</span><div><strong>${esc(check.label)}</strong><p>${esc(check.message || '')}</p></div>${help}</div>`;
   }
   function renderPlatforms() {
@@ -83,6 +87,27 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       if (state.selected && !state.platforms.some(entry => entry.platform === state.selected.platform && entry.devices.some(device => device.id === state.selected.id))) resetSelection();
     } catch (error) { status(errorMessage(error), 'error'); }
     finally { state.devicesLoading = false; $('#perf-refresh').disabled = false; }
+  }
+  const lastLines = text => String(text || '').split(/\r?\n|\r/).map(line => line.trim()).filter(Boolean).slice(-3).join(' · ');
+  async function installTool(target) {
+    if (state.installing) return;
+    state.installing = target; renderPlatforms();
+    const name = target === 'python' ? 'Python' : 'pymobiledevice3';
+    status(`Đang cài ${name}… Có thể mất vài phút, đừng đóng Devkit. Log chi tiết ở Lịch sử thao tác.`);
+    let message = '', kind = 'success';
+    try {
+      let job = await api('/perf/tools/install', { method: 'POST', body: JSON.stringify({ target }) });
+      while (job.status === 'running') {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        job = (await api('/jobs')).find(item => item.id === job.id) || { status: 'error', output: 'Không tìm thấy tác vụ cài đặt.' };
+      }
+      if (job.status === 'success') message = target === 'python' ? 'Đã cài Python. Bấm Cài pymobiledevice3 để làm bước tiếp theo.' : 'Đã cài pymobiledevice3. Cắm iPhone/iPad và bấm Kiểm tra lại nếu chưa thấy thiết bị.';
+      else { message = `Cài ${name} chưa thành công: ${lastLines(job.output) || 'không rõ lý do'}. Xem log ở Lịch sử thao tác.`; kind = 'error'; }
+    } catch (error) { message = errorMessage(error); kind = 'error'; }
+    state.installing = null;
+    await loadDevices();
+    if (kind === 'success' && target === 'pmd3' && state.platforms.some(entry => entry.devices.length)) return;
+    status(message, kind);
   }
   function resetSelection() {
     Object.assign(state, { selected: null, check: null, apps: [], process: null });
@@ -342,6 +367,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
   $('#perf-recheck').onclick = () => state.selected && selectDevice(state.selected.platform, state.selected.id);
   $('#perf-platforms').addEventListener('click', event => {
     const copyButton = event.target.closest('[data-copy-text]'); if (copyButton) { copy(copyButton.dataset.copyText); return; }
+    const installButton = event.target.closest('[data-perf-install]'); if (installButton) { installTool(installButton.dataset.perfInstall); return; }
     const device = event.target.closest('[data-device-id]'); if (device) selectDevice(device.dataset.devicePlatform, device.dataset.deviceId);
   });
   $('#perf-conditions').addEventListener('click', event => { const button = event.target.closest('[data-copy-text]'); if (button) copy(button.dataset.copyText); });
