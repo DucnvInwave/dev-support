@@ -27,4 +27,16 @@ assert.deepEqual(JSON.parse(await readFile(path.join(data,'settings.json'),'utf8
 assert.deepEqual(JSON.parse(await readFile(path.join(data,'history.json'),'utf8')),[]);
 let reachable=false;try{await fetch(report.url+'/api/health',{signal:AbortSignal.timeout(1500)});reachable=true}catch{}
 assert.equal(reachable,false,'Backend must stop when Electron exits');
-console.log(JSON.stringify({...report,shutdownVerified:true,dataPreserved:true},null,2));
+// The MCP stdio bridge runs on the Devkit executable itself (no Node install needed).
+const resources = packaged >= 0 ? path.join(path.dirname(executable), process.platform === 'darwin' ? '../Resources' : 'resources') : null;
+const bridge = resources ? path.join(resources, 'app.asar.unpacked/server/mcp-bridge.mjs') : path.join(root, 'server/mcp-bridge.mjs');
+const bridgeChild = spawn(executable, [bridge], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', DEVKIT_MCP_DISCOVERY: path.join(home, 'no-devkit.json') }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+let bridgeOutput = '', bridgeErrors = ''; bridgeChild.stdout.on('data', chunk => { bridgeOutput += chunk; }); bridgeChild.stderr.on('data', chunk => { bridgeErrors += chunk; });
+bridgeChild.stdin.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } } }) + '\n');
+const bridgeTimer = setTimeout(() => bridgeChild.kill(), 20000);
+const bridgeCode = await new Promise((resolve, reject) => { bridgeChild.once('error', reject); bridgeChild.once('close', resolve); }).finally(() => clearTimeout(bridgeTimer));
+assert.equal(bridgeCode, 0, bridgeErrors);
+const bridgeReply = JSON.parse(bridgeOutput.trim());
+assert.equal(bridgeReply.result.serverInfo.name, 'devkit', bridgeOutput);
+assert.equal(bridgeReply.result.serverInfo.version, report.version, 'bridge reads the version from the app package');
+console.log(JSON.stringify({...report,shutdownVerified:true,dataPreserved:true,mcpBridge:true},null,2));

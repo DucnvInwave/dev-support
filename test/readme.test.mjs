@@ -51,3 +51,10 @@ test('release notes template tells users how to install', () => {
   assert.match(workflow, /--notes-file "\$RUNNER_TEMP\/release-notes\.md" --generate-notes/);
   assert.match(workflow, /sparse-checkout: \.github\/release-notes\.md/);
 });
+
+test('README documents the MCP server: connection, tool groups and security', () => {
+  const mcp = readme.split('## MCP cho Claude Code và Codex')[1]?.split(/\n## /)[0];
+  assert.ok(mcp, 'MCP section');
+  for (const topic of ['Bật MCP', 'Claude Code', '[mcp_servers.devkit]', 'ELECTRON_RUN_AS_NODE=1', 'mcp-endpoint.json', 'DEVKIT_MCP_DISCOVERY', 'Tạo lại token', 'Host và Origin']) assert.ok(mcp.includes(topic), topic);
+  return import('../server/mcp/catalog.mjs').then(({ TOOLS }) => { for (const tool of TOOLS) assert.ok(mcp.includes('`' + tool.name + '`'), tool.name); });
+});

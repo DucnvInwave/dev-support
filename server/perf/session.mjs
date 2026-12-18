@@ -125,7 +125,7 @@ export function createPerfSessions({ storage, adapters, getConfig = () => PERF_D
 
   return {
     get busy() { return !!active || starting; },
-    async start({ platform, deviceId, bundleId, note = '' }) {
+    async start({ platform, deviceId, bundleId, note = '', origin = 'ui' }) {
       if (active || starting) throw perfError('SESSION_RUNNING', 'Một phiên đo đang chạy. Dừng phiên hiện tại trước khi bắt đầu phiên mới.');
       const adapter = adapters[platform];
       if (!adapter) throw perfError('INVALID_INPUT', 'Nền tảng không được hỗ trợ.');
@@ -141,7 +141,7 @@ export function createPerfSessions({ storage, adapters, getConfig = () => PERF_D
           id, schemaVersion: PERF_SCHEMA_VERSION, platform, deviceId, deviceKey: deviceKey(platform, deviceId),
           deviceModel: check.device?.model || '', deviceName: check.device?.name || '', osVersion: check.device?.osVersion || '',
           bundleId, appName: proc.name || '', appVersion: proc.version || '', buildNumber: proc.build || '', pid: proc.pid,
-          startedAt: iso(), endedAt: null, status: 'recording', endReason: null, note: note.trim(),
+          startedAt: iso(), endedAt: null, status: 'recording', endReason: null, note: note.trim(), origin: origin === 'mcp' ? 'mcp' : 'ui',
           config: { intervalMs: config.intervalMs, reconnectTimeoutMs: config.reconnectTimeoutMs },
           capabilities: check.capabilities || {}, source: { adapter: adapter.id, tool: check.toolVersion || '', devkit: appVersion }, sampleCount: 0
         };

@@ -168,6 +168,39 @@ $env:DEVKIT_PERF_MOCK = 'gaps'
 npm start
 ```
 
+## MCP cho Claude Code và Codex
+
+Devkit có sẵn MCP server để agent AI trên **cùng máy** (Claude Code, Codex) xem thiết bị, bật Firebase DebugView, đo hiệu năng và đọc lịch sử thao tác. MCP chỉ chạy khi Devkit đang mở và dùng chung trạng thái với giao diện. Ví dụ: phiên đo do agent bắt đầu cũng hiện trong **Check performance**.
+
+**Bật và kết nối**
+
+1. Mở **Cài đặt → MCP cho Claude Code và Codex**, tick **Bật MCP**. MCP mặc định tắt.
+2. Sao chép lệnh **Claude Code** và chạy một lần trong terminal. Với **Codex**, dán khối `[mcp_servers.devkit]` vào `~/.codex/config.toml`.
+3. Khởi động lại Claude Code hoặc Codex.
+
+Lệnh kết nối chạy cầu nối `server/mcp-bridge.mjs`. Mỗi lần nhận yêu cầu, cầu nối tự tìm cổng Devkit đang chạy, nên mở lại Devkit ở cổng khác thì không cần cấu hình lại. Với bản cài Electron, cầu nối chạy bằng chính file thực thi Devkit (`ELECTRON_RUN_AS_NODE=1`), máy không cần cài Node. Nếu cài Devkit sang thư mục khác, hãy chạy lại lệnh mới. Khi Devkit đang tắt, agent vẫn thấy danh sách tool nhưng mỗi lần gọi sẽ nhận thông báo "Devkit chưa chạy hoặc chưa bật MCP".
+
+**Tool theo nhóm quyền**
+
+| Nhóm | Mặc định | Tool |
+|---|---|---|
+| Đọc | Bật cùng MCP | `devkit_status`, `debugview_get`, `jobs_list`, `job_get`, `perf_list_apps`, `perf_live`, `perf_sessions`, `perf_summary`, `perf_compare`, `config_read` |
+| Điều khiển | Tắt | `debugview_set`, `debugview_clear`, `perf_start`, `perf_marker`, `perf_stop` |
+| Gửi ra ngoài | Tắt | `symbols_upload`: upload file `.zip` theo đường dẫn tuyệt đối, file gốc không bị xóa |
+
+Resource: `devkit://perf/session/{id}` (tóm tắt phiên đo) và `devkit://jobs/{id}/log` (log đầy đủ của job).
+
+- Tool đo hiệu năng chỉ trả số liệu tóm tắt (min/mean/median/p95/max, chênh lệch giữa hai phiên), không trả toàn bộ mẫu.
+- Mỗi lúc chỉ chạy một lệnh và một phiên đo, dù lệnh/phiên đó do giao diện hay agent tạo. Job và phiên do agent tạo có nhãn **MCP** trong Lịch sử và Check performance.
+- Mục MCP trong Cài đặt có bảng **Hoạt động MCP gần đây**, liệt kê 50 lời gọi gần nhất, kể cả lời gọi bị từ chối vì chưa bật quyền. Bảng chỉ lưu trong bộ nhớ.
+- Không có tool ghi file cấu hình hay dùng RC Sandbox. `config_read` ẩn token, key, password…, còn với `~/.codex/auth.json` thì ẩn toàn bộ giá trị.
+
+**Bảo mật**
+
+- Endpoint `http://127.0.0.1:<cổng>/mcp` chỉ lắng nghe trên máy này. Endpoint kiểm tra Host và Origin (chặn trang web lạ, DNS rebinding) và yêu cầu token MCP riêng (`Authorization: Bearer …`), khác với token phiên của giao diện.
+- Token, trạng thái bật/tắt và quyền được lưu trong `mcp.json` ở thư mục dữ liệu Devkit. Khi MCP bật, URL và token được ghi vào `~/.devkit/mcp-endpoint.json` (có thể đổi bằng `DEVKIT_MCP_DISCOVERY`) để cầu nối đọc. File này bị xóa khi tắt MCP hoặc thoát Devkit. Tiến trình chạy dưới cùng tài khoản người dùng đọc được file này, giống như đọc được các file cấu hình khác của Devkit.
+- **Tạo lại token** (mục Nâng cao) làm token cũ mất hiệu lực ngay. Kết nối qua cầu nối tự nhận token mới; kết nối HTTP trực tiếp phải cấu hình lại.
+
 ## Dữ liệu và thực thi
 
 Server chỉ lắng nghe `127.0.0.1`; giao diện phải mở bằng `localhost` hoặc `127.0.0.1` với đúng port. Các API ghi dữ liệu có token phiên và kiểm tra origin/host. Backend chỉ cung cấp các thao tác cố định; input được kiểm tra và CLI nhận tham số riêng qua `spawn`, không có API thực thi shell tùy ý. Firebase CLI trên Windows được chạy qua Node entry point để giữ nguyên đường dẫn có dấu cách.

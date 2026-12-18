@@ -238,6 +238,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     const live = state.live; if (!live) return;
     const session = live.session, [badgeClass, badgeText] = LIVE_STATE[session.state] || LIVE_STATE.recording;
     $('#perf-live-title').textContent = `Đang đo ${session.appName || session.bundleId}`;
+    if (session.origin === 'mcp') $('#perf-live-title').insertAdjacentHTML('beforeend', ' <span class="origin-badge" title="Phiên do agent bắt đầu qua MCP">MCP</span>');
     $('#perf-live-meta').textContent = [session.deviceName || session.deviceModel, session.osVersion, `PID ${session.pid}`, session.bundleId, `bắt đầu ${dateTime(session.startedAt)}`].filter(Boolean).join(' · ');
     $('#perf-live-badge').className = `perf-badge ${badgeClass}`; $('#perf-live-badge').textContent = badgeText;
     $('#perf-timer').textContent = clock(session.elapsedMs);
@@ -322,7 +323,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     const filters = { platform: $('#perf-filter-platform').value, deviceKey: $('#perf-filter-device').value, bundleId: $('#perf-filter-app').value };
     const build = $('#perf-filter-build').value;
     const rows = state.sessions.filter(meta => Object.entries(filters).every(([key, value]) => !value || meta[key] === value) && (!build || buildLabel(meta) === build));
-    $('#perf-session-rows').innerHTML = rows.map(meta => `<tr data-session="${esc(meta.id)}" tabindex="0" class="${state.detail?.meta.id === meta.id ? 'selected' : ''}"><td>${esc(dateTime(meta.startedAt))}</td><td><strong>${esc(meta.appName || meta.bundleId)}</strong><br><small>${esc(meta.bundleId)}</small></td><td>${esc(buildLabel(meta))}</td><td>${esc([meta.deviceName || meta.deviceModel, meta.osVersion].filter(Boolean).join(' · '))} <span class="perf-tag${meta.platform === 'mock' ? ' mock' : ''}">${esc(meta.platform)}</span></td><td>${esc(meta.durationMs ? clock(meta.durationMs) : '—')}</td><td><span class="perf-status ${esc(meta.status)}">${esc(SESSION_STATUS[meta.status] || meta.status)}</span></td></tr>`).join('') || `<tr><td colspan="6" class="perf-empty">${state.sessions.length ? 'Không có phiên phù hợp bộ lọc.' : 'Chưa có phiên đo nào được lưu.'}</td></tr>`;
+    $('#perf-session-rows').innerHTML = rows.map(meta => `<tr data-session="${esc(meta.id)}" tabindex="0" class="${state.detail?.meta.id === meta.id ? 'selected' : ''}"><td>${esc(dateTime(meta.startedAt))}</td><td><strong>${esc(meta.appName || meta.bundleId)}</strong>${meta.origin === 'mcp' ? '<span class="origin-badge" title="Phiên do agent tạo qua MCP">MCP</span>' : ''}<br><small>${esc(meta.bundleId)}</small></td><td>${esc(buildLabel(meta))}</td><td>${esc([meta.deviceName || meta.deviceModel, meta.osVersion].filter(Boolean).join(' · '))} <span class="perf-tag${meta.platform === 'mock' ? ' mock' : ''}">${esc(meta.platform)}</span></td><td>${esc(meta.durationMs ? clock(meta.durationMs) : '—')}</td><td><span class="perf-status ${esc(meta.status)}">${esc(SESSION_STATUS[meta.status] || meta.status)}</span></td></tr>`).join('') || `<tr><td colspan="6" class="perf-empty">${state.sessions.length ? 'Không có phiên phù hợp bộ lọc.' : 'Chưa có phiên đo nào được lưu.'}</td></tr>`;
   }
   async function openDetail(id) {
     try {

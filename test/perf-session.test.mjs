@@ -146,3 +146,16 @@ test('a disk write failure stops recording safely and reports STORAGE_FAILED', a
   assert.equal(ended.error.code, 'STORAGE_FAILED');
   assert.match(ended.error.message, /ENOSPC/);
 });
+
+test('a session records who started it; older sessions without origin still load', async t => {
+  const { sessions, storage } = await setup(t);
+  const started = await sessions.start({ platform: 'ios', deviceId: '00008110-001A2B3C4D5E6F70', bundleId: 'com.amanotes.pamadancingroad', origin: 'mcp' });
+  assert.equal(started.session.origin, 'mcp');
+  const ended = await sessions.stop();
+  assert.equal((await storage.readMeta(ended.id)).origin, 'mcp');
+  const { origin, ...legacy } = await storage.readMeta(ended.id);
+  await storage.writeMeta(legacy);
+  assert.equal((await storage.list())[0].origin, undefined);
+  const second = await sessions.start({ platform: 'ios', deviceId: '00008110-001A2B3C4D5E6F70', bundleId: 'com.amanotes.pamadancingroad' });
+  assert.equal(second.session.origin, 'ui');
+});

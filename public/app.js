@@ -1,5 +1,6 @@
 import { initJSONFormatter } from './json-ui.js';
 import { initConfigEditor } from './config-ui.js';
+import { initMcpSettings } from './mcp-ui.js';
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -161,6 +162,7 @@ function navigate(view, scroll = true) {
   $('#console-panel').hidden = ['json', 'csv', 'config', 'rc', 'perf'].includes(view) || !state.selectedJob;
   $('#devices-view').hidden = view !== 'devices';
   $('#settings-view').hidden = view !== 'settings';
+  if (view === 'settings') mcpSettings.show(); else mcpSettings.hide();
   $('#activity-layout').hidden = ['settings', 'devices', 'json', 'csv', 'config', 'rc', 'perf'].includes(view) || (webMode && view !== 'history');
   $('#activity-layout').classList.toggle('history-mode', view === 'history');
   $('#environment-panel').hidden = webMode || view === 'history';
@@ -245,7 +247,7 @@ function renderJobs() {
   $('#history-count').textContent = state.jobs.length;
   const jobs = state.view === 'history' ? state.jobs : state.jobs.slice(0, 3);
   $('#empty-activity').hidden = jobs.length > 0;
-  $('#activity-rows').innerHTML = jobs.map(job => `<button class="activity-row" data-job="${escape(job.id)}" title="Xem kết quả chi tiết"><span class="activity-title">${icon(({ debug: 'bug', symbols: 'upload', monitor: 'monitor' })[job.type] || 'terminal')}<span>${escape(jobTitle(job))}</span></span><span class="job-status ${escape(job.status)}">${statusLabel[job.status] || 'Không rõ'}</span><time class="job-time" datetime="${escape(job.createdAt)}" title="${escape(new Date(job.createdAt).toLocaleString('vi-VN'))}">${formatTime(job.createdAt)}</time></button>`).join('');
+  $('#activity-rows').innerHTML = jobs.map(job => `<button class="activity-row" data-job="${escape(job.id)}" title="Xem kết quả chi tiết"><span class="activity-title">${icon(({ debug: 'bug', symbols: 'upload', monitor: 'monitor' })[job.type] || 'terminal')}<span>${escape(jobTitle(job))}</span>${job.origin === 'mcp' ? '<span class="origin-badge" title="Do agent thực hiện qua MCP">MCP</span>' : ''}</span><span class="job-status ${escape(job.status)}">${statusLabel[job.status] || 'Không rõ'}</span><time class="job-time" datetime="${escape(job.createdAt)}" title="${escape(new Date(job.createdAt).toLocaleString('vi-VN'))}">${formatTime(job.createdAt)}</time></button>`).join('');
   $$('#activity-rows [data-job]').forEach(button => button.onclick = () => openConsole(button.dataset.job));
   if (state.selectedJob) renderConsole();
   updateBusy();
@@ -442,6 +444,7 @@ document.addEventListener('keydown', event => { if ((event.ctrlKey || event.meta
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1), false));
 initJSONFormatter({ toast, copy });
 const configEditor = initConfigEditor({ api, toast, copy, ensureLocalSession, webMode });
+const mcpSettings = initMcpSettings({ api, toast, copy, ensureLocalSession, webMode });
 navigate(location.hash.slice(1) || 'overview', false);
 async function connect(notify = true) { try { const session = await ensureLocalSession(); state.settings = session.settings; if (!state.settingsLoaded) { fillSettings(); state.settingsLoaded = true; } await Promise.allSettled([refreshStatus(), refreshJobs()]); } catch { setConnection(false); if (notify) toast(localDisconnectedMessage, true); } }
 async function poll() { if (document.visibilityState !== 'hidden') { if (!state.online) await connect(false); else await refreshJobs(); } setTimeout(poll, state.jobs.some(job => job.status === 'running') ? 1000 : 3500); }
