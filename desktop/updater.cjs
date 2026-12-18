@@ -125,6 +125,24 @@ function cleanupDownloads(directory, { current, keep } = {}) {
   return removed;
 }
 
+/**
+ * Keep a log file small: once it grows past maxBytes, keep only the newest keepBytes
+ * (cut at a line boundary). Used for swap.log, which gains a few lines per macOS update.
+ */
+function trimLog(file, { maxBytes = 256 * 1024, keepBytes = 64 * 1024 } = {}) {
+  let size;
+  try { size = fs.statSync(file).size; } catch { return false; }
+  if (size <= maxBytes) return false;
+  try {
+    const buffer = Buffer.alloc(Math.min(keepBytes, size));
+    const fd = fs.openSync(file, 'r');
+    try { fs.readSync(fd, buffer, 0, buffer.length, size - buffer.length); } finally { fs.closeSync(fd); }
+    const text = buffer.toString('utf8'), newline = text.indexOf('\n');
+    fs.writeFileSync(file, newline >= 0 ? text.slice(newline + 1) : '');
+    return true;
+  } catch { return false; }
+}
+
 // ---- macOS in-place update -------------------------------------------------------------
 // The swap runs after Devkit quits, from a script written to the update temp folder (files
 // inside app.asar cannot be executed). install.sh embeds the very same function between the
@@ -193,5 +211,5 @@ function readUpdateResult(file) {
 
 module.exports = {
   REPOSITORY, LATEST_URL, parseVersion, compareVersions, pickAsset, summarizeRelease, fetchLatestRelease, downloadAsset, cleanupDownloads,
-  MAC_SWAP_FUNCTION, macSwapScript, planMacInstall, macSwapArgs, readUpdateResult, MANUAL_REASONS, RESULT_REASONS
+  MAC_SWAP_FUNCTION, macSwapScript, planMacInstall, macSwapArgs, readUpdateResult, trimLog, MANUAL_REASONS, RESULT_REASONS
 };

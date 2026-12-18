@@ -19,6 +19,7 @@ const updateResultFile = path.join(paths.home, 'update-result.json');
 let updateResult = null;
 const updateDirectory = () => path.join(app.getPath('temp'), 'Devkit-update');
 function cleanupUpdates(options) {
+  if (updater.trimLog(path.join(updateDirectory(), 'swap.log'))) log('Trimmed swap.log');
   const removed = updater.cleanupDownloads(updateDirectory(), options);
   if (removed.length) log('Removed old update files: ' + removed.join(', '));
 }

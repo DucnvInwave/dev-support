@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-const { planMacInstall, macSwapArgs, macSwapScript, MAC_SWAP_FUNCTION, readUpdateResult } = createRequire(import.meta.url)('../desktop/updater.cjs');
+const { planMacInstall, macSwapArgs, macSwapScript, MAC_SWAP_FUNCTION, readUpdateResult, trimLog } = createRequire(import.meta.url)('../desktop/updater.cjs');
 
 const exe = '/Applications/Devkit.app/Contents/MacOS/Devkit';
 const writable = () => true;
@@ -65,6 +65,22 @@ test('reads the swap result once, then deletes it', t => {
   writeFileSync(file, '{"ok":fal');
   assert.equal(readUpdateResult(file), null, 'corrupt file');
   assert.equal(existsSync(file), false, 'corrupt file is removed too');
+});
+
+test('swap.log is trimmed to its newest lines once it grows too large', t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'devkit-log-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'swap.log');
+  assert.equal(trimLog(file), false, 'missing file is fine');
+  const line = index => `2026-12-18T10:00:00 swap /Applications/Devkit.app -> 1.2.${index} (arm64)\n`;
+  writeFileSync(file, Array.from({ length: 50 }, (_, index) => line(index)).join(''));
+  assert.equal(trimLog(file, { maxBytes: 10000, keepBytes: 1000 }), false, 'small log is left alone');
+  writeFileSync(file, Array.from({ length: 5000 }, (_, index) => line(index)).join(''));
+  assert.equal(trimLog(file, { maxBytes: 10000, keepBytes: 1000 }), true);
+  const kept = readFileSync(file, 'utf8');
+  assert.ok(kept.length <= 1000);
+  assert.ok(kept.endsWith(line(4999)), 'newest entry kept');
+  assert.ok(kept.split('\n').filter(Boolean).every(entry => entry.startsWith('2026-12-18T10:00:00 swap')), 'starts on a whole line');
 });
 
 test('install.sh embeds exactly the same swap function as the in-app updater', () => {
