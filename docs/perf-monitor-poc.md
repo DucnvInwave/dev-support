@@ -2,56 +2,72 @@
 
 Ghi kết quả kiểm chứng trên thiết bị thật cho change `add-perf-monitor` (tasks nhóm 1, 7.1, 8.2, 8.3). Không đánh dấu pass khi chưa chạy thật.
 
-**Trạng thái: NOT RUN.** Tới ngày 17/12/2026, máy phát triển chưa có Python và chưa kết nối iPhone hoặc thiết bị Android nào. Mọi kết quả dưới đây đều chưa có.
+**Trạng thái (18/12/2026):** iOS trên **Windows + iPad** đã chạy thật. iOS trên macOS và Android: **not run**.
 
 ## 1. Môi trường iOS (task 1.1)
 
-| Mục | Giá trị |
-|---|---|
-| macOS / Windows version | not run |
-| Chip máy tính | not run |
-| Python | not run |
-| pymobiledevice3 (bản pin) | not run |
-| iPhone model / iOS build | not run |
-| Loại build Dancing Road | not run |
-| Transport / tunnel | not run |
+| Mục | Windows (đã chạy) | macOS |
+|---|---|---|
+| Hệ điều hành máy tính | Windows 11 Pro 10.0.26300 | not run |
+| Python | 3.15.3 (Python install manager, `%LOCALAPPDATA%\Python\bin`, không có `py.exe`) | not run |
+| pymobiledevice3 | 11.78.1 | not run |
+| Thiết bị | iPad 10 (`iPad13,18`), iPadOS 17.4.1 (21E236) | not run |
+| Loại build Dancing Road | 3.4.3 (26121513), cài từ store/TestFlight — chưa xác định loại | not run |
+| Transport / tunnel | USB qua driver Apple; tunnel iOS 17+ do pymobiledevice3 tự mở ("no-root userspace tunnel"), **không cần quyền Administrator**, không cần `tunneld` | not run |
 
 ## 2. Capability matrix iOS (task 1.1)
 
-| Metric | Development | Ad Hoc | TestFlight | App Store | Ghi chú |
-|---|---|---|---|---|---|
-| process.cpu | Unknown | Unknown | Unknown | Unknown | not run |
-| process.memory.footprint | Unknown | Unknown | Unknown | Unknown | not run |
-| display.fps | Unknown | Unknown | Unknown | Unknown | not run |
+Đã kiểm chứng trên build cài từ App Store/TestFlight của Dancing Road (không debuggable).
+
+| Metric | Kết quả | Nguồn | Ghi chú |
+|---|---|---|---|
+| process.cpu | Supported | `sysmon` → `cpuUsage` | % của 1 nhân, có thể vượt 100%. Dancing Road: 45–49% khi chơi |
+| process.memory.footprint | Supported | `sysmon` → `physFootprint` (bytes) | Dancing Road: ~624 MiB |
+| display.fps | Supported (toàn màn hình) | `graphics` → `CoreAnimationFramesPerSecond` | FPS toàn hệ thống, không riêng app. Màn hình đứng yên thì 0. Dancing Road: trung vị 59, tối đa 60 |
+
+Chưa so với Xcode Debug Gauges (cần máy Mac).
 
 ## 3. Lệnh CLI đã kiểm chứng (task 1.3)
 
-Điền cú pháp đúng của bản đã pin sau khi chạy thử. Các lệnh dưới đây lấy từ design D1 và **chưa được kiểm chứng**:
+Gọi bằng `<python> -m pymobiledevice3 …`. Log `INFO` và lỗi in ra **stderr**, dữ liệu in ra **stdout**. Chọn thiết bị bằng `--udid <UDID>`.
 
-```text
-pymobiledevice3 usbmux list
-pymobiledevice3 lockdown info
-pymobiledevice3 amfi developer-mode-status
-pymobiledevice3 apps list
-pymobiledevice3 developer dvt proclist
-pymobiledevice3 developer dvt sysmon process monitor ...   (CPU + physFootprint, 1s)
-pymobiledevice3 developer dvt fps
-```
+| Lệnh | Output | Thời gian |
+|---|---|---|
+| `usbmux list` | JSON array (`UniqueDeviceID`, `DeviceName`, `DeviceClass`, `ProductType`, `ProductVersion`, `ConnectionType`) | ~1 s |
+| `lockdown info --udid U` | JSON object | ~1 s |
+| `amfi developer-mode-status --udid U` | `true` / `false` | ~1 s |
+| `apps list -t User --udid U` | JSON object theo bundle id (`CFBundleDisplayName`, `CFBundleShortVersionString`, `CFBundleVersion`) | ~1 s |
+| `developer dvt process-id-for-bundle-id --udid U <bundle>` | một số PID, `0` nếu app không chạy | ~2 s |
+| `developer dvt sysmon process monitor process --udid U -f pid=<PID> -k pid -k cpuUsage -k physFootprint --choose first` | NDJSON, ~2 dòng/giây (Devkit giảm về theo chu kỳ cài đặt) | dòng đầu sau ~4–6 s |
+| `developer dvt graphics --udid U` | NDJSON, 1 dòng/giây | dòng đầu sau ~2–4 s |
 
-Cần ghi lại: tùy chọn chọn UDID, tùy chọn tunnel/tunneld, định dạng output (JSON/NDJSON), đơn vị, cadence, mã lỗi khi chưa Trust, khi Developer Mode tắt, khi thiếu tunnel và khi rút cáp.
+Lệnh `developer dvt fps` trong design D1 không có ở bản này; dùng `developer dvt graphics`.
 
-Sau khi có kết quả, cập nhật `PYTHON_MIN` và `PMD3_PIN` trong `server/perf/ios-tools.mjs`.
+Mã lỗi đã quan sát (fixtures trong `test/fixtures/perf/ios/`):
+
+| Tình huống | stderr | Mã Devkit |
+|---|---|---|
+| App thoát khi đang stream | `Selected process exited: pid=…` | `APP_NOT_RUNNING` → phiên kết thúc `APP_EXITED` |
+| PID không tồn tại khi mở stream | `Failed to find a process matching the given filters` (exit 2) | `APP_NOT_RUNNING` |
+| UDID không có | `Device not found: usbmux has no device matching udid …` (exit 1) | `DEVICE_DISCONNECTED` / `DEVICE_NOT_FOUND` |
+
+Chưa quan sát được: chưa Trust, Developer Mode tắt, rút cáp giữa phiên. Ánh xạ các trường hợp này trong `server/perf/ios-parse.mjs` dựa trên tên lỗi của pymobiledevice3, chưa kiểm chứng.
+
+`PYTHON_MIN` giữ 3.9. `PMD3_PIN` để trống (lệnh cài không ghim phiên bản); bản đã kiểm chứng là 11.78.1.
 
 ## 4. Fixtures (tasks 1.2, 7.1)
 
-Lưu output thô đã xóa UDID/serial/tên máy vào `test/fixtures/perf/ios/` và `test/fixtures/perf/android/`. Hiện chưa có fixture.
+`test/fixtures/perf/ios/`: `usbmux-list.json`, `apps-list.json`, `sysmon-monitor.jsonl` (có một dòng hỏng và một dòng log), `graphics.jsonl`, `stderr-*.txt`. UDID là giá trị giả, đã xóa tên máy và đường dẫn người dùng. Android: chưa có fixture.
 
 ## 5. Hardware check (tasks 8.2, 8.3)
 
 | Kiểm tra | iOS (macOS) | iOS (Windows) | Android |
 |---|---|---|---|
+| Phiên đo qua API: start → marker → stop | not run | **pass** (SpringBoard, 22 s, 59 mẫu) | not run |
 | Phiên 10 phút, coverage CPU/RAM ≥ 95% | not run | not run | not run |
 | Rút/cắm cáp tạo gap, không ghi 0 | not run | not run | not run |
-| Crash app → `PID_CHANGED` / `APP_EXITED` | not run | not run | not run |
-| Stop ≤ 5 giây | not run | not run | not run |
+| Crash app → `PID_CHANGED` / `APP_EXITED` | not run | not run (chỉ thấy stderr khi app thoát) | not run |
+| Stop ≤ 5 giây | not run | **pass** (< 1 s) | not run |
 | So median bộ nhớ với Xcode Debug Gauges | not run | — | — |
+
+Ghi chú: coverage của phiên ngắn bị kéo xuống vì 4–6 giây đầu chờ tunnel vẫn tính vào thời lượng phiên.

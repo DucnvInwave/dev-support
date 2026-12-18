@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Trên macOS với iPhone thật: cài `pymobiledevice3`, chạy `usbmux list`, `lockdown info`, `amfi developer-mode-status`, `apps list`, `developer dvt proclist`, lệnh sysmon process monitor (CPU+physFootprint, 1s) và `developer dvt fps` với Dancing Road. Ghi lại phiên bản thư viện, iOS, chip, loại build và transport/tunnel. Xác minh bằng bảng capability Supported/Unsupported/Unknown cho từng metric, lưu vào `docs/perf-monitor-poc.md`. Nếu chưa có thiết bị thì ghi "not run".
 - [ ] 1.2 Lưu output thô đã xóa UDID/tên máy thành fixtures trong `test/fixtures/perf/ios/`, gồm các trường hợp: bình thường, thiếu trường, dòng hỏng, lỗi tunnel, rút cáp. Xác minh fixtures không chứa UDID đầy đủ (grep chuỗi 25/40 ký tự hex).
-- [ ] 1.3 Ghi phiên bản `pymobiledevice3` đã kiểm chứng và cú pháp chọn UDID/tunnel vào `docs/perf-monitor-poc.md`. Xác minh các lệnh dùng trong design D1 đều có trong file.
+- [x] 1.3 Ghi phiên bản `pymobiledevice3` đã kiểm chứng và cú pháp chọn UDID/tunnel vào `docs/perf-monitor-poc.md`. Xác minh các lệnh dùng trong design D1 đều có trong file.
 
 ## 2. Lõi tính toán thuần (`public/perf-tools.js`)
 
@@ -41,8 +41,8 @@
   - capability theo metric.
 
   Không chạy sudo hoặc kill tunnel ngoài. Xác minh bằng `test/perf-ios.test.mjs` với fixtures nhóm 1.
-- [ ] 4.3 Thêm `listApps` và `resolveProcess` theo bundle ID: từ chối khi không có process (`APP_NOT_RUNNING`) hoặc khi kết quả mơ hồ. Xác minh bằng test với fixture proclist có tên trùng.
-- [ ] 4.4 Thêm `startStreams`: một tiến trình chạy dài cho sysmon (CPU + `process.memory.footprint`), một cho `display.fps`. Parse từng dòng, giữ nhãn quy ước CPU, restart stream khi thoát giữa chừng nhưng chỉ khi cùng PID, dừng sạch qua tracking của `stopCommands`. Xác minh bằng test parser với fixtures và test stop với tiến trình giả (script Node in ra fixture).
+- [x] 4.3 Thêm `listApps` và `resolveProcess` theo bundle ID: từ chối khi không có process (`APP_NOT_RUNNING`) hoặc khi kết quả mơ hồ. Xác minh bằng test với fixture proclist có tên trùng.
+- [x] 4.4 Thêm `startStreams`: một tiến trình chạy dài cho sysmon (CPU + `process.memory.footprint`), một cho `display.fps`. Parse từng dòng, giữ nhãn quy ước CPU, restart stream khi thoát giữa chừng nhưng chỉ khi cùng PID, dừng sạch qua tracking của `stopCommands`. Xác minh bằng test parser với fixtures và test stop với tiến trình giả (script Node in ra fixture).
 
 ## 5. API backend
 

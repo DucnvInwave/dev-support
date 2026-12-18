@@ -1,0 +1,3 @@
+__main__[6256] INFO Trying again over a no-root userspace tunnel since it is a developer command on an iOS 17+ device (override with PYMOBILEDEVICE3_DEFAULT_FALLBACK, or --tunnel/--userspace/--native)
+Monitoring pid=24195, ppid=1, name=DancingRoad
+Selected process exited: pid=24195, ppid=1, name=DancingRoad

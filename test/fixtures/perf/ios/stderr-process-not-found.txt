@@ -1,0 +1,6 @@
+__main__[25228] INFO Trying again over a no-root userspace tunnel since it is a developer command on an iOS 17+ device (override with PYMOBILEDEVICE3_DEFAULT_FALLBACK, or --tunnel/--userspace/--native)
+Usage: python -m pymobiledevice3 developer dvt sysmon process monitor process [OPTIONS]
+Try 'python -m pymobiledevice3 developer dvt sysmon process monitor process -h' for help.
+┌─ Error ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Invalid value: Failed to find a process matching the given filters in the current snapshot                                                                                                          │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘

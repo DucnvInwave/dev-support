@@ -1,0 +1,2 @@
+__main__[27336] ERROR Device not found: usbmux has no device matching udid 00000000-0000000000000000
+__main__[27336] INFO Run again with -v for the full traceback (include it when reporting an issue)

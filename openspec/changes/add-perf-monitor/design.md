@@ -36,7 +36,7 @@ Backend spawn các lệnh `pymobiledevice3` (bằng argv, không shell) rồi pa
 - `apps list`
 - `developer dvt proclist`
 - `developer dvt sysmon process monitor …` cho CPU/RAM
-- `developer dvt fps` cho FPS
+- `developer dvt graphics` cho FPS (trường `CoreAnimationFramesPerSecond`, FPS toàn màn hình; bản 11.78.1 không có `dvt fps`)
 
 Cú pháp, tùy chọn chọn UDID/tunnel và định dạng output **phải được xác minh trên bản đã pin** ở bước PoC, và lưu lại fixtures.
 

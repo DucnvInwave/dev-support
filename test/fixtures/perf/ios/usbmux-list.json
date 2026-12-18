@@ -1,0 +1,18 @@
+[
+    {
+        "BuildVersion": "21E236",
+        "ConnectionType": "USB",
+        "DeviceClass": "iPad",
+        "DeviceName": "Test iPad",
+        "Identifier": "00008101-000A1B2C3D4E5F60",
+        "ProductType": "iPad13,18",
+        "ProductVersion": "17.4.1",
+        "UniqueDeviceID": "00008101-000A1B2C3D4E5F60"
+    },
+    {
+        "ConnectionType": "USB",
+        "DeviceClass": "iPhone",
+        "Identifier": "00008030-0000AAAABBBBCCCC",
+        "UniqueDeviceID": "00008030-0000AAAABBBBCCCC"
+    }
+]

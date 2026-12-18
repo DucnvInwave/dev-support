@@ -1,0 +1,26 @@
+{
+    "com.amanotes.pamadancingroad": {
+        "CFBundleIdentifier": "com.amanotes.pamadancingroad",
+        "CFBundleDisplayName": "Dancing Road",
+        "CFBundleName": "Dancing Road",
+        "CFBundleShortVersionString": "3.4.3",
+        "CFBundleVersion": "26121513",
+        "MinimumOSVersion": "15.0"
+    },
+    "com.amanotes.magictiles": {
+        "CFBundleIdentifier": "com.amanotes.magictiles",
+        "CFBundleDisplayName": "Magic Tiles 3",
+        "CFBundleName": "Magic Tiles 3",
+        "CFBundleShortVersionString": "13.115.008",
+        "CFBundleVersion": "2612020249",
+        "MinimumOSVersion": "15.6"
+    },
+    "com.google.chrome.ios": {
+        "CFBundleIdentifier": "com.google.chrome.ios",
+        "CFBundleDisplayName": "Chrome",
+        "CFBundleName": "Chrome",
+        "CFBundleShortVersionString": "148.7778.166",
+        "CFBundleVersion": "148.0.7778.166",
+        "MinimumOSVersion": "17.0"
+    }
+}
