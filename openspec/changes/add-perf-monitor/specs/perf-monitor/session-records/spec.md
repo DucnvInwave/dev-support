@@ -51,11 +51,15 @@ Hệ thống SHALL hiển thị danh sách phiên đã lưu, lọc được theo
 - **THEN** backend từ chối và không truy cập file nào ngoài thư mục phiên
 
 ### Requirement: Xuất CSV và JSON an toàn
-Hệ thống SHALL xuất phiên ra CSV dạng long format (mỗi dòng một mẫu, giữ giá trị gốc như bytes) và JSON có `schemaVersion`, metadata, events và samples. File xuất SHALL NOT chứa UDID/serial đầy đủ. CSV SHALL escape đúng chuẩn và vô hiệu hóa công thức bảng tính trong văn bản do người dùng nhập (ví dụ bắt đầu bằng `=`, `+`, `-`, `@`).
+Hệ thống SHALL xuất phiên ra CSV dạng long format (mỗi dòng một mẫu; bộ nhớ đổi sang MB với 1 MB = 1.048.576 bytes, làm tròn 2 chữ số; cột `unit` ghi kèm tên chỉ số: `percent (CPU)`, `MB (RAM)`, `frame/s (FPS)`) và JSON có `schemaVersion`, metadata, events và samples. File xuất SHALL NOT chứa UDID/serial đầy đủ. CSV SHALL escape đúng chuẩn và vô hiệu hóa công thức bảng tính trong văn bản do người dùng nhập (ví dụ bắt đầu bằng `=`, `+`, `-`, `@`).
 
 #### Scenario: Xuất CSV có marker do người dùng nhập
 - **WHEN** phiên có marker Custom "=HYPERLINK(...)" và người dùng xuất CSV
 - **THEN** ô chứa marker được tiền tố để Excel không thực thi công thức, nội dung vẫn đọc được
+
+#### Scenario: Xuất CSV có mẫu bộ nhớ
+- **WHEN** phiên có mẫu `process.memory.footprint` = 509607936 bytes và người dùng xuất CSV
+- **THEN** dòng đó có `value` = 486 và `unit` = `MB (RAM)`
 
 #### Scenario: Xuất JSON rồi đọc lại
 - **WHEN** người dùng xuất JSON một phiên rồi phân tích file bằng JSON parser chuẩn

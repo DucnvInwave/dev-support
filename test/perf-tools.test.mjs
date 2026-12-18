@@ -12,8 +12,8 @@ test('normalizeSample keeps raw values and rejects invalid input instead of usin
   assert.equal(normalizeSample({ ...base, quality: 'weird' }).quality, 'ok');
 });
 
-test('displayValue converts bytes to MiB only for display', () => {
-  assert.match(displayValue('process.memory.footprint', 486 * 1048576), /^486 MiB$/);
+test('displayValue converts bytes to MB (1,048,576 bytes) only for display', () => {
+  assert.match(displayValue('process.memory.footprint', 486 * 1048576), /^486 MB$/);
   assert.equal(displayValue('display.fps', null), 'N/A');
   assert.equal(displayValue('display.fps', NaN), 'N/A');
 });
@@ -62,7 +62,7 @@ test('CSV neutralizes formulas in user text and escapes per RFC 4180', () => {
   });
   const lines = csv.trim().split('\r\n');
   assert.equal(lines.length, 3);
-  assert.match(lines[1], /,509607936,bytes,/);
+  assert.match(lines[1], /,486,MB \(RAM\),/);
   assert.ok(lines[2].endsWith(`marker,"'=HYPERLINK(""http://x"",""y"")"`), lines[2]);
 });
 

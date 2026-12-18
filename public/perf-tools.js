@@ -37,7 +37,7 @@ export function normalizeSample(raw) {
 
 export function displayValue(metric, value, unit = METRIC_INFO[metric]?.unit) {
   if (value === null || value === undefined || !Number.isFinite(value)) return 'N/A';
-  if (unit === 'bytes') return `${(value / MiB).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MiB`;
+  if (unit === 'bytes') return `${(value / MiB).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB`;
   if (unit === 'percent') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
   if (unit === 'frames/s') return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} FPS`;
   return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${unit}`;
@@ -101,14 +101,19 @@ export function csvCell(value, userText = false) {
 }
 
 export const CSV_COLUMNS = ['kind', 'seq', 'elapsed_ms', 'timestamp_utc', 'metric', 'scope', 'pid', 'value', 'unit', 'quality', 'source', 'event', 'label'];
-/** Long-format CSV: one row per sample, plus one row per event; raw values (bytes) are kept. */
+// CSV is read by people in a spreadsheet: memory goes out in MB (1 MB = 1,048,576 bytes, same as the
+// MB shown in the UI) and each unit names its metric. The JSON export keeps raw bytes.
+const CSV_UNITS = { percent: 'percent (CPU)', bytes: 'MB (RAM)', 'frames/s': 'frame/s (FPS)' };
+const csvValue = (value, unit) => unit === 'bytes' && Number.isFinite(value) ? Math.round(value / MiB * 100) / 100 : value;
+
+/** Long-format CSV: one row per sample, plus one row per event. */
 export function sessionToCSV({ samples = [], events = [] }) {
   const rows = [CSV_COLUMNS.join(',')];
   const merged = [...samples.map(sample => ({ kind: 'sample', ...sample })), ...events.map(event => ({ kind: 'event', ...event }))]
     .sort((a, b) => a.elapsedMs - b.elapsedMs || (a.kind === b.kind ? (a.seq ?? 0) - (b.seq ?? 0) : a.kind === 'sample' ? -1 : 1));
   for (const row of merged) {
     rows.push(row.kind === 'sample'
-      ? ['sample', row.seq, row.elapsedMs, row.timestamp, row.metric, row.scope, row.pid, row.value, row.unit, row.quality, row.source, '', ''].map(value => csvCell(value)).join(',')
+      ? ['sample', row.seq, row.elapsedMs, row.timestamp, row.metric, row.scope, row.pid, csvValue(row.value, row.unit), CSV_UNITS[row.unit] || row.unit, row.quality, row.source, '', ''].map(value => csvCell(value)).join(',')
       : ['event', '', row.elapsedMs, row.timestamp, '', '', row.pid ?? '', '', '', '', '', csvCell(row.type), csvCell(row.label ?? row.reason ?? '', true)].map((value, index) => index >= 11 ? value : csvCell(value)).join(','));
   }
   return rows.join('\r\n') + '\r\n';

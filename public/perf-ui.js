@@ -1,4 +1,5 @@
-import { METRIC_INFO, displayValue, splitSegments, downsampleMinMax, metricCadence, summarizeSession } from './perf-tools.js';
+import { METRIC_INFO, MiB, displayValue, metricCadence, summarizeSession } from './perf-tools.js';
+import { renderTimeline } from './perf-chart.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -32,25 +33,20 @@ function eventText(event) {
 }
 const eventItems = events => events.slice().reverse().slice(0, 200).map(event => { const [text, kind] = eventText(event); return `<li><time>${clock(event.elapsedMs)}</time><span class="${kind}">${esc(text)}</span></li>`; }).join('') || '<li><span class="perf-empty">Chưa có sự kiện.</span></li>';
 
-/** SVG line chart for one metric. Gaps break the line and are shaded; markers are dashed lines. */
-function chartMarkup({ metric, points, markers = [], from, to, cadenceMs, stale = false, title }) {
-  const W = 600, H = 150, span = Math.max(1, to - from), unit = points[0]?.unit || METRIC_INFO[metric]?.unit;
-  const visible = points.filter(point => point.t >= from && point.t <= to);
-  const reduced = downsampleMinMax(visible, 600);
-  const top = Math.max(metric.endsWith('fps') ? 60 : 0, ...reduced.map(point => point.v)) * 1.15 || 1;
-  const x = t => ((t - from) / span * W).toFixed(2), y = v => (H - v / top * H).toFixed(2);
-  const segments = splitSegments(reduced, 3 * cadenceMs);
-  const lines = segments.map(segment => segment.length > 1 ? `<polyline class="perf-line" points="${segment.map(point => `${x(point.t)},${y(point.v)}`).join(' ')}"/>` : `<path class="perf-line" stroke-linecap="round" d="M${x(segment[0].t)} ${y(segment[0].v)}h.1"/>`).join('');
-  const bands = [];
-  for (let index = 1; index < segments.length; index++) bands.push([segments[index - 1].at(-1).t, segments[index][0].t]);
-  if (stale && reduced.length) bands.push([reduced.at(-1).t, to]);
-  const bandMarkup = bands.map(([a, b]) => `<rect class="perf-gap-band" x="${x(a)}" y="0" width="${Math.max(0, x(b) - x(a))}" height="${H}"/>`).join('');
-  const markerMarkup = markers.filter(marker => marker.t >= from && marker.t <= to).map(marker => `<line class="perf-marker-line" x1="${x(marker.t)}" x2="${x(marker.t)}" y1="0" y2="${H}"><title>${esc(marker.label)}</title></line>`).join('');
-  const grid = [0, 0.5, 1].map(fraction => `<line class="perf-grid" x1="0" x2="${W}" y1="${(H * fraction).toFixed(1)}" y2="${(H * fraction).toFixed(1)}"/>`).join('');
-  const latest = visible.at(-1);
-  return `<figure class="perf-chart ${metricClass(metric)}"><header><strong>${esc(title || metricLabel(metric))}</strong><span>Trục dọc tối đa ${esc(displayValue(metric, top, unit))}${latest ? ` · cuối ${esc(displayValue(metric, latest.v, unit))}` : ''}</span></header>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Biểu đồ ${esc(metricLabel(metric))}">${grid}${bandMarkup}${markerMarkup}${lines}</svg>
-    <footer><span>${clock(from)}</span><span class="perf-legend"><span>${esc(metricLabel(metric))}</span><span class="marker">Marker</span><span class="gap">Mất dữ liệu</span></span><span>${clock(to)}</span></footer>${visible.length ? '' : '<p class="perf-empty">Chưa có dữ liệu trong khoảng này.</p>'}</figure>`;
+// Lane order, unit shown on the axis, and a floor so an idle game does not look like a spike.
+const LANES = {
+  'process.cpu': { label: 'CPU', unit: '%', floor: 10 },
+  'process.memory.footprint': { label: 'Bộ nhớ (footprint)', unit: 'MB', floor: 10 },
+  'process.memory.pss': { label: 'Bộ nhớ (PSS)', unit: 'MB', floor: 10 },
+  'display.fps': { label: 'FPS màn hình', unit: 'FPS', floor: 60, note: 'toàn màn hình, không riêng app' },
+  'surface.fps': { label: 'FPS khung hình', unit: 'FPS', floor: 60 }
+};
+/** Build timeline lanes from metric → raw points; bytes become MB (1 MB = 1,048,576 bytes). */
+function timelineSeries(entries, { cadence, stale = () => false }) {
+  return entries.sort(([a], [b]) => metricOrder(a) - metricOrder(b)).map(([metric, points]) => {
+    const lane = LANES[metric] || { label: metricLabel(metric), unit: points[0]?.unit || '', floor: 0 };
+    return { metric, ...lane, className: metricClass(metric), cadenceMs: cadence(metric), stale: stale(metric), points: points.map(point => ({ t: point.t, v: point.unit === 'bytes' ? point.v / MiB : point.v })) };
+  });
 }
 
 export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store }) {
@@ -228,7 +224,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     }).join('') + unavailable.map(([metric, capability]) => `<article class="perf-card ${metricClass(metric)} stale"><h3><span>${esc(metricLabel(metric))}</span></h3><strong class="perf-value">N/A</strong><p class="perf-card-note">${esc(capability.reason || 'Thiết bị không hỗ trợ metric này.')}</p></article>`).join('');
     const windowMs = Number($('#perf-window').value) * 1000, to = Math.max(session.elapsedMs, windowMs), from = to - windowMs;
     const markers = live.events.filter(event => event.type === 'marker').map(event => ({ t: event.elapsedMs, label: event.label }));
-    $('#perf-charts').innerHTML = metrics.map(([metric, item]) => chartMarkup({ metric, points: live.series.get(metric) || [], markers, from, to, cadenceMs: metricCadence(metric, session.config.intervalMs), stale: item.stale })).join('');
+    renderTimeline($('#perf-charts'), { from, to, markers, series: timelineSeries(metrics.map(([metric]) => [metric, live.series.get(metric) || []]), { cadence: metric => metricCadence(metric, session.config.intervalMs), stale: metric => !!live.metrics[metric]?.stale }) });
     $('#perf-events').innerHTML = eventItems(live.events);
   }
   function showMode() {
@@ -315,7 +311,9 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       const byMetric = new Map();
       for (const sample of data.samples) { if (!byMetric.has(sample.metric)) byMetric.set(sample.metric, []); byMetric.get(sample.metric).push({ t: sample.elapsedMs, v: sample.value, unit: sample.unit }); }
       const markers = data.events.filter(event => event.type === 'marker').map(event => ({ t: event.elapsedMs, label: event.label }));
-      $('#perf-detail-charts').innerHTML = [...byMetric].sort(([a], [b]) => metricOrder(a) - metricOrder(b)).map(([metric, points]) => chartMarkup({ metric, points, markers, from: 0, to: Math.max(durationMs, points.at(-1)?.t || 0, 1000), cadenceMs: metricCadence(metric, meta.config?.intervalMs || 1000) })).join('');
+      const lastT = Math.max(0, ...[...byMetric.values()].map(points => points.at(-1)?.t || 0));
+      if (byMetric.size) renderTimeline($('#perf-detail-charts'), { from: 0, to: Math.max(durationMs, lastT, 1000), markers, series: timelineSeries([...byMetric], { cadence: metric => metricCadence(metric, meta.config?.intervalMs || 1000) }) });
+      else $('#perf-detail-charts').innerHTML = '<p class="perf-empty">Phiên không có mẫu để vẽ biểu đồ.</p>';
       $('#perf-detail-events').innerHTML = eventItems(data.events);
     } catch (error) { toast(errorMessage(error), true); }
   }
