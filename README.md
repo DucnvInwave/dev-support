@@ -154,12 +154,44 @@ Cấu hình, tối đa 100 tác vụ gần nhất và file tạm nằm trong `.l
 Bản Electron mở Devkit trong cửa sổ riêng, có sẵn runtime; người dùng không cần cài Node.js để mở app. Backend tự chạy khi mở app và dừng khi chọn **Devkit → Dừng và thoát**. Nút X ẩn cửa sổ xuống khay hệ thống nếu khay khả dụng; nhấp đúp biểu tượng khay hoặc chọn **Mở Devkit** để mở lại. Nếu đang có tác vụ, app hỏi trước khi thoát. App chọn cổng local trống, không dừng ứng dụng đang chiếm cổng 3210. Thoát bản launcher cũ trước khi dùng Electron với cùng thư mục dữ liệu.
 
 - **Windows 10/11 x64:** chạy `dist/electron/Devkit-1.1.4-Windows-x64-Setup.exe`, chọn vị trí cài đặt rồi mở Devkit từ shortcut. Bản chưa có chữ ký số.
-- **macOS 13+:** dùng DMG/ZIP đúng kiến trúc `arm64` (Apple Silicon) hoặc `x64` (Intel), kéo Devkit.app vào Applications. Gói chưa có Apple Developer ID/notarization; nếu bị chặn, dùng Privacy & Security → Open Anyway cho gói từ nguồn bạn tin tưởng.
+- **macOS 13+:** cài bằng một lệnh trong Terminal, xem [Cài đặt trên macOS](#cài-đặt-trên-macos). Vẫn có DMG để cài thủ công.
 - JSON Formatter và CSV Viewer dùng ngay. ADB/Android SDK, Firebase CLI cùng đăng nhập Firebase và SDK Tools/Java cũ cho Android Monitor vẫn cần cài trên từng máy. Runtime Electron chạy được Firebase CLI dạng JS đã cài; gói này chưa bundle Firebase CLI hoặc ADB.
 - **Cài đặt** có nút chọn SDK/ADB/Firebase qua hộp thoại và nút mở thư mục dữ liệu. Chọn đường dẫn rồi nhấn **Lưu cài đặt**.
 - Windows lưu settings/history tại `%LOCALAPPDATA%\Devkit\data`, dùng tiếp dữ liệu bản EXE cũ. Mac lưu tại `~/Library/Application Support/Devkit/data`. Log Electron là `electron.log` trong thư mục Devkit tương ứng. Dữ liệu `.local` khi chạy mã nguồn không tự chuyển; có thể chép settings.json/history.json khi cả hai bản đã dừng.
 - Theme/lựa chọn dự án và thiết bị nằm trong localStorage của profile Electron riêng, tách với trình duyệt; phân biệt theo cổng local. Nội dung JSON/CSV chỉ nằm trong bộ nhớ và mất khi tải lại/đóng ứng dụng.
-- Gói ứng dụng dùng danh sách file cho phép, không chứa `.local`, lịch sử, symbol hay thông tin đăng nhập từ máy build. Chưa có chức năng tự cập nhật; cài bản mới sau khi thoát app cũ.
+- Gói ứng dụng dùng danh sách file cho phép, không chứa `.local`, lịch sử, symbol hay thông tin đăng nhập từ máy build. Bản mới được cập nhật ngay trong app, xem [Kiểm tra cập nhật trong app](#kiểm-tra-cập-nhật-trong-app).
+
+### Cài đặt trên macOS
+
+Yêu cầu macOS 13 trở lên, Apple Silicon hoặc Intel. Mở **Terminal** và chạy:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DucnvInwave/dev-support/main/install.sh | bash
+```
+
+Script [install.sh](install.sh) làm các bước sau, không cần `sudo`, Python hay Homebrew:
+
+1. Đọc bản phát hành mới nhất trên GitHub Releases của repo này và chọn file `Devkit-<version>-macOS-arm64.zip` (Apple Silicon) hoặc `-x64.zip` (Intel) theo chip thật của máy, kể cả khi Terminal chạy dưới Rosetta.
+2. Kiểm tra mã SHA-256 của file với mã GitHub công bố. Không khớp hoặc không có mã thì dừng, không cài gì.
+3. Nếu Devkit đang mở, thoát Devkit như khi chọn **Dừng và thoát**.
+4. Đặt `Devkit.app` vào `/Applications`; nếu tài khoản không ghi được vào đó thì dùng `~/Applications`. Bản cũ chỉ bị thay khi bản mới đã giải nén và kiểm tra xong; nếu lỗi, bản cũ được giữ nguyên.
+5. Gỡ cờ quarantine trên `Devkit.app` vừa cài rồi mở Devkit.
+
+Chạy lại lệnh này bất cứ lúc nào để cập nhật hoặc sửa bản cài. Muốn cài vào thư mục khác, đặt biến `DEVKIT_INSTALL_DIR`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DucnvInwave/dev-support/main/install.sh | DEVKIT_INSTALL_DIR="$HOME/Apps" bash
+```
+
+Cài từ file zip đã tải sẵn (cần file `.sha256` cùng thư mục hoặc biến `DEVKIT_SHA256`): `DEVKIT_ZIP=~/Downloads/Devkit-<version>-macOS-arm64.zip bash install.sh`. Thêm `--no-open` nếu không muốn mở app sau khi cài.
+
+**Mức tin cậy.** Devkit chưa có Apple Developer ID và chưa notarize, gói chỉ được ký ad-hoc. Script gỡ cờ quarantine nên Gatekeeper không hỏi lại; vì vậy độ an toàn dựa trên việc tải qua HTTPS từ GitHub Release của repo này và mã SHA-256 phải khớp. Chỉ chạy lệnh cài từ đúng địa chỉ trên.
+
+**Cài thủ công (phương án dự phòng).** Tải `Devkit-<version>-macOS-<arm64|x64>.dmg` tại [Releases](https://github.com/DucnvInwave/dev-support/releases), mở DMG và kéo Devkit vào Applications. Nếu macOS chặn, dùng **System Settings → Privacy & Security → Open Anyway**. Bản cài thủ công vẫn tự cập nhật được như bên dưới, miễn là `Devkit.app` nằm trong thư mục bạn có quyền ghi (không chạy trực tiếp từ DMG).
+
+**Gỡ cài đặt.** Thoát Devkit (**Dừng và thoát**), rồi xóa `Devkit.app` trong `/Applications` (hoặc `~/Applications`). Settings, lịch sử và phiên đo nằm ở `~/Library/Application Support/Devkit`; xóa thư mục này nếu muốn xóa cả dữ liệu.
+
+**Chuyển từ bản 1.2.x.** Bản 1.2.x chưa biết tự thay app, nên lần cập nhật lên bản đầu tiên có tính năng tự cập nhật vẫn phải làm theo cách cũ (mở DMG, kéo vào Applications) — hoặc chạy ngay lệnh cài ở trên. Từ bản đó trở đi, cập nhật trên Mac không cần kéo thả nữa.
 
 Phát triển và build (cần Node.js 22+ trên máy build):
 
@@ -193,7 +225,8 @@ Chạy **Actions → Build Electron desktop → Run workflow** (không có tag) 
 ### Kiểm tra cập nhật trong app
 
 - App Electron hỏi GitHub Releases API (`/releases/latest` của repo public này) khi mở app (sau ~4 giây) và mỗi 6 giờ; tắt được trong **Cài đặt → Cập nhật ứng dụng**. Menu **Devkit → Kiểm tra cập nhật…** kiểm tra ngay.
-- Khi có bản mới hơn, trang hiện thông báo kèm ghi chú thay đổi; mục **Cài đặt** ở thanh bên có huy hiệu mũi tên ↑ và nhãn **↑ Mới**, trong Cài đặt có nút **Cập nhật ngay**. **Windows:** tải bộ cài trong app, kiểm tra SHA-256 (mã GitHub công bố cho file, hoặc file `.sha256` đi kèm), rồi đóng Devkit, cài im lặng vào đúng thư mục cũ (`/S --updated --force-run`) và tự mở lại bản mới sau khoảng 10–30 giây — không có cửa sổ cài đặt. Nếu đang có tác vụ chạy, app hỏi trước khi đóng. Nên cài Devkit **cho riêng người dùng** (bộ cài chọn "Only for me", vào `%LOCALAPPDATA%\Programs\Devkit`) để cập nhật không cần quyền Administrator; nếu cài cho mọi người dùng (`C:\Program Files`), mỗi lần cập nhật Windows sẽ hiện hộp thoại UAC — app báo trước điều này. Khi cài tay bằng file Setup, trang cuối có tùy chọn mở Devkit ngay. **macOS:** tải và mở DMG (hoặc ZIP) để kéo vào Applications — app chưa có Apple Developer ID nên không tự thay thế được. Nếu Release chưa có file cho máy đó, nút sẽ mở trang GitHub.
+- Khi có bản mới hơn, trang hiện thông báo kèm ghi chú thay đổi; mục **Cài đặt** ở thanh bên có huy hiệu mũi tên ↑ và nhãn **↑ Mới**, trong Cài đặt có nút **Cập nhật ngay**. **Windows:** tải bộ cài trong app, kiểm tra SHA-256 (mã GitHub công bố cho file, hoặc file `.sha256` đi kèm), rồi đóng Devkit, cài im lặng vào đúng thư mục cũ (`/S --updated --force-run`) và tự mở lại bản mới sau khoảng 10–30 giây — không có cửa sổ cài đặt. Nếu đang có tác vụ chạy, app hỏi trước khi đóng. Nên cài Devkit **cho riêng người dùng** (bộ cài chọn "Only for me", vào `%LOCALAPPDATA%\Programs\Devkit`) để cập nhật không cần quyền Administrator; nếu cài cho mọi người dùng (`C:\Program Files`), mỗi lần cập nhật Windows sẽ hiện hộp thoại UAC — app báo trước điều này. Khi cài tay bằng file Setup, trang cuối có tùy chọn mở Devkit ngay. **macOS:** nút **Cập nhật và mở lại** tải file `.zip` đúng chip, kiểm tra SHA-256, rồi đóng Devkit; sau khi Devkit thoát, Devkit tự thay `Devkit.app` tại đúng chỗ đang cài, kiểm tra phiên bản, chip và chữ ký của bản mới, rồi mở lại bản mới — không cần mở DMG hay kéo vào Applications. Nếu bước nào lỗi, bản cũ được khôi phục và mở lại; lần mở sau Devkit báo lý do. Nếu Release chưa có file cho máy đó, nút sẽ mở trang GitHub.
+- **Khi nào Mac phải cập nhật thủ công.** Devkit kiểm tra trước và đổi nút thành **Tải về – cài thủ công** kèm lý do khi: app đang chạy trực tiếp từ DMG; macOS chạy app từ vị trí tạm (App Translocation, khi mở app ngay trong thư mục Tải về); tài khoản không ghi được vào thư mục chứa `Devkit.app`; hoặc bản phát hành không có mã SHA-256. Cách nhanh nhất là chạy lại [lệnh cài](#cài-đặt-trên-macos). Nếu macOS chặn Devkit sửa ứng dụng (quyền **App Management**), mở **System Settings → Privacy & Security → App Management**, bật Devkit rồi cập nhật lại, hoặc chạy lệnh cài. Máy đang dùng bản 1.2.x cần cập nhật thủ công một lần cuối, xem [Chuyển từ bản 1.2.x](#cài-đặt-trên-macos).
 - File cập nhật được tải vào thư mục tạm `%TEMP%\Devkit-update` (Mac: `$TMPDIR/Devkit-update`). Khi mở app, Devkit tự xóa bộ cài của các bản đã cài (≤ version đang chạy) và file tải dở; trước khi tải bản mới, xóa bộ cài của các bản khác.
 - **Bỏ qua bản này** tắt nhắc cho phiên bản đó; kiểm tra thủ công vẫn hiện.
 - Chỉ nhận Release đã công bố (không nhận bản nháp/pre-release). Tên file phải theo mẫu `Devkit-<version>-Windows-x64-Setup.exe` / `Devkit-<version>-macOS-<arm64|x64>.<dmg|zip>` như electron-builder tạo ra.

@@ -54,6 +54,30 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Verify packaged app
         run: node scripts/check-electron.mjs --packaged "${{ matrix.executable }}"
+      - name: Verify install.sh and in-place update (macOS)
+        if: matrix.target == 'mac'
+        shell: bash
+        run: |
+          ZIP=$(ls dist/electron/Devkit-*-macOS-${{ matrix.arch }}.zip)
+          VERSION=$(node -p "require('./package.json').version")
+          APPS="$RUNNER_TEMP/apps"; APP="$APPS/Devkit.app"
+          # The release job publishes .sha256 files; create the same one here (not uploaded).
+          shasum -a 256 "$ZIP" > "$RUNNER_TEMP/$(basename "$ZIP").sha256"
+          check_app() {
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION"
+            if xattr -p com.apple.quarantine "$APP" >/dev/null 2>&1; then echo "::error::Devkit.app vẫn còn quarantine"; exit 1; fi
+            codesign --verify --deep --strict "$APP"
+            extra=$(ls -A "$APPS" | grep -v '^Devkit.app$' || true)
+            if [ -n "$extra" ]; then echo "::error::Còn file tạm sau khi cài: $extra"; exit 1; fi
+          }
+          # Fresh install, then a second run that swaps over the existing app.
+          DEVKIT_ZIP="$ZIP" DEVKIT_SHA256=$(awk '{print $1}' "$RUNNER_TEMP/$(basename "$ZIP").sha256") DEVKIT_INSTALL_DIR="$APPS" bash install.sh --no-open
+          check_app
+          DEVKIT_ZIP="$ZIP" DEVKIT_SHA256=$(awk '{print $1}' "$RUNNER_TEMP/$(basename "$ZIP").sha256") DEVKIT_INSTALL_DIR="$APPS" bash install.sh --no-open
+          check_app
+          # A wrong checksum must stop before touching the installed app.
+          if DEVKIT_ZIP="$ZIP" DEVKIT_SHA256=$(printf '0%.0s' {1..64}) DEVKIT_INSTALL_DIR="$APPS" bash install.sh --no-open; then echo "::error::install.sh chấp nhận checksum sai"; exit 1; fi
+          check_app
       - uses: actions/upload-artifact@v4
         with:
           name: Devkit-Electron-${{ matrix.target }}-${{ matrix.arch }}
@@ -91,6 +115,18 @@ jobs:
         run: |
           for file in *; do sha256sum "$file" > "$file.sha256"; done
           ls -la
+      - name: Check macOS self-update assets
+        working-directory: release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The macOS updater and install.sh need a zip and its checksum for both architectures.
+          for arch in arm64 x64; do
+            for file in "Devkit-${TAG#v}-macOS-$arch.zip" "Devkit-${TAG#v}-macOS-$arch.zip.sha256"; do
+              if [ ! -s "$file" ]; then echo "::error::Thiếu $file trong bản phát hành"; exit 1; fi
+              echo "OK $file"
+            done
+          done
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -14,6 +14,9 @@ if (smoke && (process.env.DEVKIT_SMOKE_TEST !== '1' || !process.env.DEVKIT_DESKT
 let window, tray, backend, origin = '', quitting = false, allowQuit = false, backendStopped = false;
 let lastPage = '', smokeReport = {};
 let updateInfo = null, updateDownload = null, downloadedUpdate = null;
+// Left by the macOS swap script for the first launch after an update; read once, then deleted.
+const updateResultFile = path.join(paths.home, 'update-result.json');
+let updateResult = null;
 const updateDirectory = () => path.join(app.getPath('temp'), 'Devkit-update');
 function cleanupUpdates(options) {
   const removed = updater.cleanupDownloads(updateDirectory(), options);
@@ -73,6 +76,16 @@ function installNeedsElevation() {
   return elevationCache;
 }
 function trusted(event) { if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !isAppURL(event.senderFrame.url, origin)) throw new Error('Yêu cầu không được phép.'); }
+function writableDir(target) { try { fs.accessSync(target, fs.constants.W_OK); return true; } catch { return false; } }
+function macInstallPlan() {
+  if (process.platform !== 'darwin' || !updateInfo?.asset) return null;
+  return updater.planMacInstall({
+    exePath: process.execPath, packaged: app.isPackaged, isWritable: writableDir,
+    // A mounted DMG is read-only: its volume root cannot be written.
+    isReadOnlyVolume: appPath => !writableDir(appPath.split('/').slice(0, 3).join('/')),
+    hasChecksum: updateInfo.installKind === 'swap'
+  });
+}
 function setupIPC() {
   ipcMain.handle('devkit:info', event => { trusted(event); return { version: app.getVersion(), platform: process.platform, dataDirectory: paths.data }; });
   ipcMain.handle('devkit:show-data', event => { trusted(event); return shell.openPath(paths.data); });
@@ -87,7 +100,7 @@ function setupIPC() {
     if (smoke) return { disabled: true };
     updateInfo = await updater.fetchLatestRelease({ fetch: net.fetch, current: app.getVersion(), platform: process.platform, arch: process.arch });
     if (downloadedUpdate && downloadedUpdate.name !== updateInfo.asset?.name) downloadedUpdate = null;
-    return { ...updateInfo, downloaded: !!downloadedUpdate, checkedAt: new Date().toISOString(), needsElevation: installNeedsElevation(), installDir: app.isPackaged ? path.dirname(process.execPath) : '' };
+    return { ...updateInfo, plan: macInstallPlan(), downloaded: !!downloadedUpdate, checkedAt: new Date().toISOString(), needsElevation: installNeedsElevation(), installDir: app.isPackaged ? path.dirname(process.execPath) : '' };
   });
   ipcMain.handle('devkit:update-download', async event => {
     trusted(event);
@@ -118,11 +131,26 @@ function setupIPC() {
       setTimeout(() => void requestQuit(true), 300);
       return { action: 'installer' };
     }
+    const plan = macInstallPlan();
+    if (plan?.mode === 'swap' && file.endsWith('.zip') && downloadedUpdate.verified) {
+      if (!(await confirmStopRunningJobs('Cập nhật sẽ đóng Devkit; tác vụ đang chạy bị hủy, phiên đo đang ghi được lưu lại.'))) return { action: 'cancelled' };
+      // The script replaces Devkit.app once this process has exited, then relaunches it.
+      const script = path.join(updateDirectory(), 'devkit-swap.sh');
+      fs.writeFileSync(script, updater.macSwapScript(), { mode: 0o700 });
+      const [command, args] = updater.macSwapArgs({ scriptPath: script, pid: process.pid, appPath: plan.appPath, zipPath: file, version: updateInfo.latest, arch: process.arch === 'arm64' ? 'arm64' : 'x64', resultFile: updateResultFile, logFile: path.join(updateDirectory(), 'swap.log') });
+      const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+      child.on('error', error => log('Swap: ' + error.message));
+      child.unref();
+      log(`Swapping Devkit.app for ${updateInfo.latest} at ${plan.appPath}`);
+      setTimeout(() => void requestQuit(true), 300);
+      return { action: 'swap' };
+    }
     const error = await shell.openPath(file);
     if (error) throw new Error(error);
     if (file.endsWith('.zip')) shell.showItemInFolder(file);
     return { action: file.endsWith('.dmg') ? 'dmg' : 'archive' };
   });
+  ipcMain.handle('devkit:update-result', event => { trusted(event); const result = updateResult; updateResult = null; return result; });
   ipcMain.handle('devkit:open-release', (event, url) => {
     trusted(event);
     if (!String(url).startsWith(`https://github.com/${updater.REPOSITORY}/`)) throw new Error('Liên kết không hợp lệ.');
@@ -176,8 +204,12 @@ async function stopBackend() {
 }
 async function confirmStopRunningJobs(detail = 'Thoát Devkit sẽ hủy tác vụ đó.') {
   let jobs = [];
-  if (origin && !backendStopped) jobs = await fetch(origin + '/api/jobs', { signal: AbortSignal.timeout(1500) }).then(response => response.json()).catch(() => []);
-  if (smoke || !jobs.some(job => job.status === 'running')) return true;
+  let recording = false;
+  if (origin && !backendStopped) {
+    jobs = await fetch(origin + '/api/jobs', { signal: AbortSignal.timeout(1500) }).then(response => response.json()).catch(() => []);
+    recording = await fetch(origin + '/api/perf/live', { signal: AbortSignal.timeout(1500) }).then(response => response.json()).then(live => !!live.active, () => false);
+  }
+  if (smoke || (!recording && !jobs.some(job => job.status === 'running'))) return true;
   const { response } = await dialog.showMessageBox({ type: 'question', message: 'Một tác vụ đang chạy', detail, buttons: ['Tiếp tục sử dụng', 'Dừng và thoát'], defaultId: 0, cancelId: 0 });
   return response !== 0;
 }
@@ -197,7 +229,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 else {
   app.on('second-instance', showWindow);
   app.whenReady().then(async () => {
-    setupIPC(); if (!smoke) { setupMenu(); cleanupUpdates({ current: app.getVersion() }); }
+    setupIPC(); if (!smoke) { setupMenu(); cleanupUpdates({ current: app.getVersion() }); updateResult = updater.readUpdateResult(updateResultFile); if (updateResult) log(`Update result: ${JSON.stringify(updateResult)}`); }
     await startBackend(); await createWindow();
     if (smoke) await require('./smoke.cjs').check({ app, window, origin, paths, report: smokeReport });
   }).then(() => { if (smoke) app.quit(); }).catch(async error => {

@@ -28,8 +28,10 @@ test('compares semantic versions with optional v prefix and pre-releases', () =>
 test('picks the installer for each platform and rejects foreign download URLs', () => {
   const assets = release().assets;
   assert.equal(pickAsset(assets, 'win32', 'x64').name, 'Devkit-1.2.0-Windows-x64-Setup.exe');
-  assert.equal(pickAsset(assets, 'darwin', 'arm64').name, 'Devkit-1.2.0-macOS-arm64.dmg', 'DMG preferred');
-  assert.equal(pickAsset(assets, 'darwin', 'x64').name, 'Devkit-1.2.0-macOS-x64.zip', 'ZIP fallback');
+  assert.equal(pickAsset(assets, 'darwin', 'arm64').name, 'Devkit-1.2.0-macOS-arm64.zip', 'ZIP preferred: it can be swapped in place');
+  assert.equal(pickAsset(assets, 'darwin', 'x64').name, 'Devkit-1.2.0-macOS-x64.zip');
+  assert.equal(pickAsset([asset('Devkit-1.2.0-macOS-arm64.dmg')], 'darwin', 'arm64').name, 'Devkit-1.2.0-macOS-arm64.dmg', 'DMG only when there is no ZIP');
+  assert.equal(pickAsset([asset('Devkit-1.2.0-macOS-x64.zip')], 'darwin', 'arm64'), null, 'never the other architecture');
   assert.equal(pickAsset(assets, 'linux', 'x64'), null);
   assert.equal(pickAsset([{ ...assets[0], browser_download_url: 'https://evil.example/Devkit-1.2.0-Windows-x64-Setup.exe' }], 'win32'), null);
   assert.equal(pickAsset([asset('../Devkit-1.2.0-Windows-x64-Setup.exe')], 'win32'), null);
@@ -42,7 +44,10 @@ test('summarizes releases, flags newer versions and picks a checksum source', ()
   assert.equal(win.installKind, 'installer');
   assert.equal(win.asset.sha256, 'a'.repeat(64));
   const macIntel = summarizeRelease(release(), { current: '1.1.4', platform: 'darwin', arch: 'x64' });
-  assert.equal(macIntel.installKind, 'archive');
+  assert.equal(macIntel.installKind, 'swap', 'zip with a .sha256 sidecar can be swapped');
+  assert.equal(summarizeRelease(release(), { current: '1.1.4', platform: 'darwin', arch: 'arm64' }).installKind, 'archive', 'zip without checksum stays manual');
+  assert.equal(summarizeRelease(release({ assets: [asset('Devkit-1.2.0-macOS-arm64.zip', 10, { digest: 'sha256:' + 'b'.repeat(64) })] }), { current: '1.1.4', platform: 'darwin', arch: 'arm64' }).installKind, 'swap');
+  assert.equal(summarizeRelease(release({ assets: [asset('Devkit-1.2.0-macOS-arm64.dmg', 10, { digest: 'sha256:' + 'b'.repeat(64) })] }), { current: '1.1.4', platform: 'darwin', arch: 'arm64' }).installKind, 'dmg');
   assert.equal(macIntel.asset.sidecarUrl, base + 'Devkit-1.2.0-macOS-x64.zip.sha256');
   assert.equal(summarizeRelease(release({ tag_name: 'v1.1.4' }), { current: '1.1.4', platform: 'win32' }).available, false);
   assert.equal(summarizeRelease(release({ assets: [] }), { current: '1.1.4', platform: 'win32' }).installKind, 'page');

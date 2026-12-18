@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('devkitDesktop', Object.freeze({
   checkUpdate: () => ipcRenderer.invoke('devkit:update-check'),
   downloadUpdate: () => ipcRenderer.invoke('devkit:update-download'),
   installUpdate: () => ipcRenderer.invoke('devkit:update-install'),
+  updateResult: () => ipcRenderer.invoke('devkit:update-result'),
   openRelease: url => ipcRenderer.invoke('devkit:open-release', url),
   onUpdateProgress: subscribe('devkit:update-progress'),
   onUpdateMenu: subscribe('devkit:update-menu')
