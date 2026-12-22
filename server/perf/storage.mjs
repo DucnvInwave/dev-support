@@ -33,6 +33,8 @@ export function createPerfStorage(root) {
   }
   return {
     root,
+    /** Folder of one saved session, or of all sessions when no id is given. */
+    async folder(id) { if (id === undefined) { await mkdir(root, { recursive: true }); return root; } await readMeta(id); return dirOf(id); },
     async init() {
       await mkdir(root, { recursive: true });
       // Crash recovery: a session still marked recording was cut off by a stop or crash.

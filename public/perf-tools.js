@@ -154,7 +154,14 @@ export function filterLogs(entries, { level = 'V', text = '' } = {}) {
   const minimum = LOG_LEVELS.indexOf(level), needle = text.trim().toLocaleLowerCase('vi');
   return entries.filter(entry => LOG_LEVELS.indexOf(entry.level) >= minimum && (!needle || `${entry.tag}: ${entry.message}`.toLocaleLowerCase('vi').includes(needle)));
 }
-export const logsToText = entries => entries.map(entry => `${entry.timestamp} +${(entry.elapsedMs / 1000).toFixed(3)}s ${entry.pid ?? '-'} ${entry.level} ${entry.tag}: ${entry.message}\n`).join('');
+/** Local wall-clock time of a log line: "14:03:22.123", with the date in front when asked. */
+export function logTime(timestamp, withDate = false) {
+  const date = new Date(timestamp), pad = (value, width = 2) => String(value).padStart(width, '0');
+  if (Number.isNaN(date.getTime())) return '';
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+  return withDate ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${time}` : time;
+}
+export const logsToText = entries => entries.map(entry => `${logTime(entry.timestamp, true)} ${entry.pid ?? '-'} ${entry.level} ${entry.tag}: ${entry.message}\n`).join('');
 
 // ---- Export -------------------------------------------------------------
 

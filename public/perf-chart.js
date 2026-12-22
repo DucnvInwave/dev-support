@@ -1,7 +1,7 @@
 // Combined performance timeline: one figure, one lane per metric, one shared time axis.
 // Each lane keeps its own y-axis and unit (never two scales on one plot); a single
 // crosshair spans every lane and one tooltip lists every metric at the hovered time.
-import { splitSegments, downsampleMinMax } from './perf-tools.js';
+import { splitSegments, downsampleMinMax, logTime } from './perf-tools.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const W = 1000, H = 100;
@@ -69,7 +69,7 @@ function laneMarkup(series, { from, to, markers }) {
 /**
  * Render (or re-render) the timeline into `container`. Safe to call every second for live
  * data: the hover position survives re-renders.
- * model: { series: [{ metric, label, unit, className, points: [{t, v}], cadenceMs, stale, floor, note }], markers: [{t, label}], from, to }
+ * model: { series: [{ metric, label, unit, className, points: [{t, v}], cadenceMs, stale, floor, note }], markers: [{t, label}], from, to, startedAt }
  */
 export function renderTimeline(container, model) {
   const markers = (model.markers || []).filter(marker => marker.t >= model.from && marker.t <= model.to);
@@ -150,7 +150,7 @@ function show(container, value) {
 
   const tooltip = figure.querySelector('.perf-tooltip');
   tooltip.replaceChildren();
-  const head = document.createElement('div'); head.className = 'perf-tooltip-time'; head.textContent = clock(t); tooltip.append(head);
+  const head = document.createElement('div'); head.className = 'perf-tooltip-time'; head.textContent = model.startedAt ? `${clock(t)} · ${logTime(Date.parse(model.startedAt) + t).slice(0, 8)}` : clock(t); tooltip.append(head);
   series.forEach((item, index) => {
     const point = nearest(item.view.visible, t);
     const ok = point && Math.abs(point.t - t) <= 1.5 * (item.cadenceMs || 1000);

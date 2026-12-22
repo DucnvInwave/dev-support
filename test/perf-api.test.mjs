@@ -30,7 +30,7 @@ test('perf API: record with the mock adapter, mark, stop, export and delete', { 
   const page = await fetch(base).then(r => r.text());
   assert.match(page, /Check performance/);
   // Android Monitor and Check performance sit together under the Analysis group in the sidebar.
-  assert.match(page, /id="nav-group-analysis">Analysis<\/p>\s*<button class="nav-item" data-view="monitor">[\s\S]*?data-view="perf"[\s\S]*?<\/div>/);
+  assert.match(page, /id="nav-group-analysis" aria-expanded="true"><span>Analysis<\/span>[\s\S]*?<\/button>\s*<button class="nav-item" data-view="monitor">[\s\S]*?data-view="perf"[\s\S]*?<\/div>/);
 
   const devices = await call('/api/perf/devices').then(r => r.json());
   const ios = devices.platforms.find(item => item.platform === 'ios');

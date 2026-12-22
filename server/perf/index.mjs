@@ -6,6 +6,7 @@ import { createAndroidAdapter } from './android-adapter.mjs';
 import { createMockAdapter } from './mock-adapter.mjs';
 import { perfError, errorBody } from './errors.mjs';
 import { validSerial } from '../tools.mjs';
+import { openFolder } from '../open-folder.mjs';
 import { sessionToCSV, sessionToJSON, safeFileName, filterLogs, logsToText, LOG_LEVELS } from '../../public/perf-tools.js';
 
 export const validBundleId = value => typeof value === 'string' && value.length <= 255 && /^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+$/.test(value);
@@ -28,7 +29,7 @@ export function createAdapters({ getSettings, env = process.env }) {
   return adapters;
 }
 
-export async function createPerfService({ dataDir, getSettings, env = process.env, appVersion = '' }) {
+export async function createPerfService({ dataDir, getSettings, env = process.env, appVersion = '', showFolder = openFolder }) {
   const storage = createPerfStorage(path.join(dataDir, 'perf-sessions'));
   await storage.init();
   const adapters = createAdapters({ getSettings, env });
@@ -103,6 +104,12 @@ export async function createPerfService({ dataDir, getSettings, env = process.en
       if (req.method === 'GET' && route === '/session') {
         const data = await storage.read(sessionParam(query('id')));
         return send(200, { meta: publicMeta(data.meta), samples: data.samples, events: data.events });
+      }
+      if (req.method === 'POST' && route === '/open-folder') {
+        // The browser sends a session id, never a path.
+        const { id } = await body(req), directory = await storage.folder(id === undefined ? undefined : sessionParam(id));
+        try { await showFolder(directory); } catch (error) { throw perfError('OPEN_FOLDER_FAILED', `Không mở được thư mục (${error.message}). Đường dẫn: ${directory}`); }
+        return send(200, { ok: true });
       }
       if (req.method === 'GET' && route === '/logs') return send(200, await sessionLogs(query));
       if (req.method === 'DELETE' && route === '/session') {

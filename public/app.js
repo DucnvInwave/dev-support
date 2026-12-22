@@ -134,6 +134,7 @@ function openCSVViewer() {
     $('#csv-status').className = 'json-status error';
   });
 }
+function setNavGroup(group, open) { group.classList.toggle('collapsed', !open); group.querySelector('.nav-group-label').setAttribute('aria-expanded', String(open)); }
 function navigate(view, scroll = true) {
   if (!views[view]) view = 'overview';
   if (state.view === 'config' && view !== 'config' && !configEditor.confirmLeave()) { if (location.hash !== '#config') history.replaceState(null, '', '#config'); return; }
@@ -145,6 +146,9 @@ function navigate(view, scroll = true) {
   $('#page-description').textContent = description;
   document.title = `${label} — devkit`;
   $$('.nav-item').forEach(button => { button.classList.toggle('active', button.dataset.view === view); if (button.dataset.view === view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
+  // Reached from search or a card: show where the page sits in the menu.
+  const group = $$('.nav-item').find(button => button.dataset.view === view)?.closest('.nav-group');
+  if (group) setNavGroup(group, true);
   $('#web-mode-notice').hidden = !webMode || ['json', 'csv'].includes(view);
   $('#hero').hidden = view !== 'overview';
   $('#tools-section').hidden = !['overview', 'debug', 'symbols', 'monitor'].includes(view);
@@ -351,6 +355,12 @@ function renderSearch() {
 }
 function openSearch() { $('#search-dialog').showModal(); $('#tool-search').value = ''; renderSearch(); $('#tool-search').focus(); }
 
+// Sidebar groups are open by default; a group the user closed stays closed next time.
+for (const group of $$('.nav-group')) {
+  const label = group.querySelector('.nav-group-label');
+  if (store.get(`nav.${label.id}`) === 'closed') setNavGroup(group, false);
+  label.onclick = () => { const open = group.classList.contains('collapsed'); setNavGroup(group, open); store.set(`nav.${label.id}`, open ? 'open' : 'closed'); };
+}
 $$('[data-view]').forEach(button => button.onclick = () => navigate(button.dataset.view));
 $$('[data-filter]').forEach(button => button.onclick = () => {
   state.filter = button.dataset.filter;

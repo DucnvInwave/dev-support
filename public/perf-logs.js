@@ -1,6 +1,5 @@
 // Device log panels of Check performance: the live tail and the saved log of a session.
-import { filterLogs } from './perf-tools.js';
-import { clock } from './perf-chart.js';
+import { filterLogs, logTime } from './perf-tools.js';
 
 const LIVE_KEEP = 2000, LIVE_SHOW = 400;
 
@@ -10,7 +9,7 @@ function row(entry, highlightAt) {
   item.dataset.t = entry.elapsedMs;
   if (highlightAt !== null && Math.abs(entry.elapsedMs - highlightAt) <= 1000) item.classList.add('near');
   const cell = (tag, text, className = '') => { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; item.append(node); };
-  cell('time', `${clock(Math.floor(entry.elapsedMs / 1000) * 1000)}.${String(entry.elapsedMs % 1000).padStart(3, '0')}`);
+  cell('time', logTime(entry.timestamp)); item.firstChild.title = logTime(entry.timestamp, true);
   cell('b', entry.level); cell('span', entry.tag, 'perf-log-tag'); cell('span', entry.message, 'perf-log-message');
   return item;
 }
@@ -26,6 +25,22 @@ function scrollToTime(list, t) {
 }
 const debounce = (work, ms) => { let timer; return () => { clearTimeout(timer); timer = setTimeout(work, ms); }; };
 
+/** Let the panel fill the window; the button again or Escape restores it. */
+function expandable(root, onChange) {
+  const button = root.querySelector('[data-log="expand"]');
+  function set(expanded) {
+    if (root.classList.contains('expanded') === expanded) return;
+    root.classList.toggle('expanded', expanded); document.body.classList.toggle('perf-log-expanded', expanded);
+    button.setAttribute('aria-expanded', String(expanded));
+    button.querySelector('use').setAttribute('href', expanded ? '#i-restore' : '#i-expand');
+    button.querySelector('span').textContent = expanded ? 'Thu nhỏ' : 'Mở rộng';
+    onChange();
+  }
+  button.onclick = () => set(!root.classList.contains('expanded'));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && root.classList.contains('expanded')) { set(false); button.focus(); } });
+  return () => set(false);
+}
+
 export function createLiveLogs(root) {
   const $ = name => root.querySelector(`[data-log="${name}"]`);
   const list = $('list'), follow = $('follow');
@@ -39,12 +54,14 @@ export function createLiveLogs(root) {
     $('count').textContent = `${total.toLocaleString('vi-VN')} dòng · ${errors.toLocaleString('vi-VN')} lỗi`;
     if (follow.checked) list.scrollTop = list.scrollHeight;
   }
+  const collapse = expandable(root, () => { if (follow.checked) list.scrollTop = list.scrollHeight; });
   follow.onchange = () => { if (follow.checked) at = null; render(); };
   $('level').onchange = render; $('search').oninput = debounce(render, 150);
   // Reading older lines turns following off, otherwise the list would jump every second.
   list.addEventListener('wheel', event => { if (event.deltaY < 0) follow.checked = false; }, { passive: true });
   return {
-    reset() { entries = []; total = errors = 0; at = null; follow.checked = true; root.hidden = true; },
+    collapse,
+    reset() { collapse(); entries = []; total = errors = 0; at = null; follow.checked = true; root.hidden = true; },
     get lastId() { return entries.at(-1)?.id || 0; },
     update(logs) {
       root.hidden = !logs; if (!logs) return;
@@ -62,6 +79,7 @@ export function createLiveLogs(root) {
 export function createSavedLogs(root, { api, onError }) {
   const $ = name => root.querySelector(`[data-log="${name}"]`);
   let session = null, page = null, request = 0;
+  const collapse = expandable(root, () => {});
   async function load({ offset = 0, at = null } = {}) {
     if (!session) return;
     const current = ++request, query = new URLSearchParams({ id: session.id, level: $('level').value, q: $('search').value });
@@ -82,7 +100,9 @@ export function createSavedLogs(root, { api, onError }) {
   $('next').onclick = () => load({ offset: page.offset + page.limit });
   $('export').onclick = event => { if (!confirm('Log có thể chứa token, user ID hoặc dữ liệu riêng của người chơi. Kiểm tra lại trước khi gửi cho người khác. Vẫn xuất file?')) event.preventDefault(); };
   return {
+    collapse,
     open(meta) {
+      collapse();
       session = meta?.logs ? meta : null; page = null; request++; root.hidden = !session;
       if (!session) return;
       $('level').value = 'V'; $('search').value = '';

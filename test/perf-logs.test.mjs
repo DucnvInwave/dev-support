@@ -10,7 +10,7 @@ import { createIosAdapter } from '../server/perf/ios-adapter.mjs';
 import { createPerfStorage } from '../server/perf/storage.mjs';
 import { createPerfSessions } from '../server/perf/session.mjs';
 import { createPerfService } from '../server/perf/index.mjs';
-import { filterLogs, logsToText } from '../public/perf-tools.js';
+import { filterLogs, logsToText, logTime } from '../public/perf-tools.js';
 import { perfError } from '../server/perf/errors.mjs';
 
 const PKG = 'com.amanotes.pamadancingroad';
@@ -63,7 +63,9 @@ test('filter and text export', () => {
   const entries = [{ id: 1, elapsedMs: 1500, timestamp: 'T', level: 'I', tag: 'Unity', pid: 1, message: 'Tải xong' }, { id: 2, elapsedMs: 2000, timestamp: 'T', level: 'E', tag: 'Ads', pid: 1, message: 'boom' }];
   assert.deepEqual(filterLogs(entries, { level: 'W' }).map(item => item.id), [2]);
   assert.deepEqual(filterLogs(entries, { text: 'TẢI' }).map(item => item.id), [1]);
-  assert.equal(logsToText(entries.slice(0, 1)), 'T +1.500s 1 I Unity: Tải xong\n');
+  const timestamp = new Date(2026, 11, 22, 14, 3, 5, 7).toISOString();
+  assert.equal(logTime(timestamp), '14:03:05.007', 'wall-clock time, not time since the recording started');
+  assert.equal(logsToText([{ ...entries[0], timestamp }]), '2026-12-22 14:03:05.007 1 I Unity: Tải xong\n');
 });
 
 test('Android adapter: phone clock is converted and the stream resumes after adb drops', { timeout: 20000 }, async t => {

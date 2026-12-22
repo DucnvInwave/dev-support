@@ -215,7 +215,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     if (!snapshot.active) {
       if (state.live) {
         const ended = snapshot.lastEnded;
-        state.live = null;
+        state.live = null; liveLogs.reset();
         showMode();
         if (ended) {
           toast(`Phiên đo đã kết thúc: ${END_REASON[ended.endReason] || ended.endReason}.${ended.error ? ' ' + ended.error.message : ''}`, ended.status !== 'completed');
@@ -263,7 +263,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     }).join('') + unavailable.map(([metric, capability]) => `<article class="perf-card ${metricClass(metric)} stale"><h3><span>${esc(metricLabel(metric))}</span></h3><strong class="perf-value">N/A</strong><p class="perf-card-note">${esc(capability.reason || 'Thiết bị không hỗ trợ metric này.')}</p></article>`).join('');
     const windowMs = Number($('#perf-window').value) * 1000, to = Math.max(session.elapsedMs, windowMs), from = to - windowMs;
     const markers = live.events.filter(event => event.type === 'marker').map(event => ({ t: event.elapsedMs, label: event.label }));
-    renderTimeline($('#perf-charts'), { from, to, markers, series: timelineSeries(metrics.map(([metric]) => [metric, live.series.get(metric) || []]), { cadence: metric => metricCadence(metric, session.config.intervalMs), stale: metric => !!live.metrics[metric]?.stale }) });
+    renderTimeline($('#perf-charts'), { startedAt: session.startedAt, from, to, markers, series: timelineSeries(metrics.map(([metric]) => [metric, live.series.get(metric) || []]), { cadence: metric => metricCadence(metric, session.config.intervalMs), stale: metric => !!live.metrics[metric]?.stale }) });
     $('#perf-events').innerHTML = eventItems(live.events);
   }
   function showMode() {
@@ -351,7 +351,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       for (const sample of data.samples) { if (!byMetric.has(sample.metric)) byMetric.set(sample.metric, []); byMetric.get(sample.metric).push({ t: sample.elapsedMs, v: sample.value, unit: sample.unit }); }
       const markers = data.events.filter(event => event.type === 'marker').map(event => ({ t: event.elapsedMs, label: event.label }));
       const lastT = Math.max(0, ...[...byMetric.values()].map(points => points.at(-1)?.t || 0));
-      if (byMetric.size) renderTimeline($('#perf-detail-charts'), { from: 0, to: Math.max(durationMs, lastT, 1000), markers, series: timelineSeries([...byMetric], { cadence: metric => metricCadence(metric, meta.config?.intervalMs || 1000) }) });
+      if (byMetric.size) renderTimeline($('#perf-detail-charts'), { startedAt: meta.startedAt, from: 0, to: Math.max(durationMs, lastT, 1000), markers, series: timelineSeries([...byMetric], { cadence: metric => metricCadence(metric, meta.config?.intervalMs || 1000) }) });
       else $('#perf-detail-charts').innerHTML = '<p class="perf-empty">Phiên không có mẫu để vẽ biểu đồ.</p>';
       const insights = sessionInsights({ samples: data.samples, durationMs, events: data.events });
       $('#perf-insights').hidden = !insights.length;
@@ -359,6 +359,12 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       $('#perf-detail-events').innerHTML = eventItems(data.events);
       savedLogs.open(meta);
     } catch (error) { toast(errorMessage(error), true); }
+  }
+  async function openFolder(button, id) {
+    button.disabled = true;
+    try { await ensureLocalSession(); await api('/perf/open-folder', { method: 'POST', body: JSON.stringify({ id }) }); }
+    catch (error) { toast(errorMessage(error), true); }
+    finally { button.disabled = false; }
   }
   async function removeDetail() {
     const meta = state.detail?.meta; if (!meta) return;
@@ -404,6 +410,8 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
   for (const id of ['#perf-filter-platform', '#perf-filter-device', '#perf-filter-app', '#perf-filter-build']) $(id).onchange = renderHistory;
   $('#perf-session-rows').addEventListener('click', event => { const row = event.target.closest('[data-session]'); if (row) openDetail(row.dataset.session); });
   $('#perf-session-rows').addEventListener('keydown', event => { const row = event.target.closest('[data-session]'); if (row && event.key === 'Enter') openDetail(row.dataset.session); });
+  $('#perf-open-root').onclick = event => openFolder(event.currentTarget);
+  $('#perf-open-session').onclick = event => state.detail && openFolder(event.currentTarget, state.detail.meta.id);
   $('#perf-delete').onclick = removeDetail;
 
   return {
@@ -414,6 +422,6 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       if (state.tab === 'history') loadHistory(); else if (!state.live) loadDevices();
       schedulePoll();
     },
-    hide() { state.visible = false; clearTimeout(state.pollTimer); state.pollTimer = null; }
+    hide() { state.visible = false; liveLogs.collapse(); savedLogs.collapse(); clearTimeout(state.pollTimer); state.pollTimer = null; }
   };
 }
