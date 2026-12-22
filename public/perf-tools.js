@@ -145,6 +145,17 @@ export function sessionInsights({ samples = [], durationMs = 0, events = [] }) {
 const SLOW_METRICS = new Set(['process.memory.pss', 'device.battery.temperature', 'device.battery.level', 'device.thermal.status']);
 export const metricCadence = (metric, cadenceMs) => SLOW_METRICS.has(metric) ? Math.max(cadenceMs, 2000) : cadenceMs;
 
+// ---- Device logs ----------------------------------------------------------
+
+/** Lowest to highest: verbose, debug, info, warning, error, fatal. */
+export const LOG_LEVELS = ['V', 'D', 'I', 'W', 'E', 'F'];
+/** Entries at or above `level` whose tag or message contains `text` (case-insensitive). */
+export function filterLogs(entries, { level = 'V', text = '' } = {}) {
+  const minimum = LOG_LEVELS.indexOf(level), needle = text.trim().toLocaleLowerCase('vi');
+  return entries.filter(entry => LOG_LEVELS.indexOf(entry.level) >= minimum && (!needle || `${entry.tag}: ${entry.message}`.toLocaleLowerCase('vi').includes(needle)));
+}
+export const logsToText = entries => entries.map(entry => `${entry.timestamp} +${(entry.elapsedMs / 1000).toFixed(3)}s ${entry.pid ?? '-'} ${entry.level} ${entry.tag}: ${entry.message}\n`).join('');
+
 // ---- Export -------------------------------------------------------------
 
 const FORMULA_START = /^[=+\-@\t\r]/;

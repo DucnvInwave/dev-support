@@ -102,6 +102,11 @@ function bind(container) {
     container.__perfHover = value; show(container, value);
   });
   container.addEventListener('pointerleave', () => hide(container));
+  // Clicking a moment lets the page show what happened then (the device log).
+  container.addEventListener('click', event => {
+    const value = fraction(event.clientX), model = container.__perfChart?.model;
+    if (value !== null && model) container.dispatchEvent(new CustomEvent('timeline-select', { detail: { t: model.from + value * (model.to - model.from) } }));
+  });
   container.addEventListener('keydown', event => {
     const state = container.__perfChart;
     if (!state || !['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(event.key)) return;

@@ -1,5 +1,6 @@
 import { METRIC_INFO, MiB, displayValue, metricCadence, summarizeSession, sessionInsights } from './perf-tools.js';
 import { renderTimeline } from './perf-chart.js';
+import { createLiveLogs, createSavedLogs } from './perf-logs.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -28,6 +29,9 @@ function eventText(event) {
     case 'stream.error': return [`Lỗi luồng ${metric}: ${event.message || event.reason}`, 'gap'];
     case 'surface.layer': return [event.ad ? `Quảng cáo đang che game: FPS lúc này là của quảng cáo (${event.label})` : `Đang đo khung hình của ${event.label}`, event.ad ? 'gap' : ''];
     case 'battery.charging': return [event.charging ? 'Thiết bị đang sạc pin' : 'Thiết bị không sạc (chạy bằng pin)', ''];
+    case 'log.error': return [`Không đọc được log ứng dụng: ${event.message || event.reason}`, 'gap'];
+    case 'log.resume': return ['Đọc được log ứng dụng trở lại', ''];
+    case 'log.limit': return [`Log vượt ${Number(event.count).toLocaleString('vi-VN')} dòng: từ đây chỉ giữ phần cuối phiên`, 'gap'];
     case 'session.start': return [`Bắt đầu đo (PID ${event.pid})`, ''];
     case 'session.end': return [`Kết thúc: ${END_REASON[event.reason] || event.reason}`, ''];
     default: return [event.type, ''];
@@ -61,6 +65,8 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
   const state = { installing: null, tab: 'record', visible: false, platforms: [], selected: null, check: null, apps: [], process: null, live: null, pollTimer: null, polling: false, sessions: [], detail: null, devicesLoading: false, starting: false };
 
   function status(message, kind = '') { $('#perf-status').textContent = message; $('#perf-status').className = 'json-status' + (kind ? ' ' + kind : ''); $('#perf-status').hidden = !message; }
+  const liveLogs = createLiveLogs($('#perf-live-logs'));
+  const savedLogs = createSavedLogs($('#perf-detail-logs'), { api, onError: error => toast(errorMessage(error), true) });
   const errorMessage = error => [error.message, error.data?.help].filter(Boolean).join(' ');
 
   // ---- Step 1: tools and devices ------------------------------------------------
@@ -197,7 +203,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     state.starting = true; updateStart();
     try {
       await ensureLocalSession();
-      const snapshot = await api('/perf/start', { method: 'POST', body: JSON.stringify({ platform: state.selected.platform, device: state.selected.id, bundle: state.process.bundleId, note: $('#perf-note').value }) });
+      const snapshot = await api('/perf/start', { method: 'POST', body: JSON.stringify({ platform: state.selected.platform, device: state.selected.id, bundle: state.process.bundleId, note: $('#perf-note').value, logs: $('#perf-logs-enabled').checked }) });
       toast('Đã bắt đầu đo. Giữ điện thoại kết nối trong suốt phiên.');
       applySnapshot(snapshot); schedulePoll();
     } catch (error) { toast(errorMessage(error), true); }
@@ -219,7 +225,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       showMode(); return;
     }
     const session = snapshot.session;
-    if (!state.live || state.live.id !== session.id) state.live = { id: session.id, series: new Map(), events: [], afterSeq: 0, afterEvent: 0 };
+    if (!state.live || state.live.id !== session.id) { state.live = { id: session.id, series: new Map(), events: [], afterSeq: 0, afterEvent: 0 }; liveLogs.reset(); }
     const live = state.live;
     live.session = session; live.metrics = snapshot.metrics; live.error = snapshot.error;
     for (const sample of snapshot.samples) {
@@ -232,7 +238,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     const keepFrom = session.elapsedMs - 300000;
     for (const points of live.series.values()) while (points.length && points[0].t < keepFrom) points.shift();
     if (live.events.length > 1000) live.events.splice(0, live.events.length - 1000);
-    showMode(); renderLive();
+    showMode(); renderLive(); liveLogs.update(snapshot.logs);
   }
   function renderLive() {
     const live = state.live; if (!live) return;
@@ -272,7 +278,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
     state.polling = true;
     try {
       const live = state.live;
-      applySnapshot(await api(`/perf/live?after=${live?.afterSeq || 0}&afterEvent=${live?.afterEvent || 0}`));
+      applySnapshot(await api(`/perf/live?after=${live?.afterSeq || 0}&afterEvent=${live?.afterEvent || 0}&afterLog=${live ? liveLogs.lastId : 0}`));
     } catch (error) { if (state.live) status(errorMessage(error), 'error'); }
     finally { state.polling = false; schedulePoll(); }
   }
@@ -351,6 +357,7 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
       $('#perf-insights').hidden = !insights.length;
       $('#perf-insights ul').innerHTML = insights.map(item => `<li class="${esc(item.kind)}"><span class="perf-insight-mark" aria-hidden="true">${item.kind === 'warning' ? '!' : item.kind === 'notice' ? 'i' : '✓'}</span><span>${esc(item.text)}</span></li>`).join('');
       $('#perf-detail-events').innerHTML = eventItems(data.events);
+      savedLogs.open(meta);
     } catch (error) { toast(errorMessage(error), true); }
   }
   async function removeDetail() {
@@ -390,6 +397,8 @@ export function initPerfMonitor({ api, toast, copy, ensureLocalSession, store })
   $('#perf-marker-preset').onchange = () => { const custom = $('#perf-marker-preset').value === '__custom'; $('#perf-marker-custom').hidden = !custom; if (custom) $('#perf-marker-custom').focus(); };
   $('#perf-marker-add').onclick = addMarker;
   $('#perf-marker-custom').onkeydown = event => { if (event.key === 'Enter') addMarker(); };
+  $('#perf-charts').addEventListener('timeline-select', event => liveLogs.goTo(event.detail.t));
+  $('#perf-detail-charts').addEventListener('timeline-select', event => savedLogs.goTo(event.detail.t));
   $('#perf-window').onchange = () => renderLive();
   $('#perf-history-refresh').onclick = () => loadHistory();
   for (const id of ['#perf-filter-platform', '#perf-filter-device', '#perf-filter-app', '#perf-filter-build']) $(id).onchange = renderHistory;

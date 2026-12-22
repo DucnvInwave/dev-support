@@ -777,6 +777,27 @@ body.dark .perf-badge.degraded { background: #4a3029; color: #f0ae97; }
 .perf-events time { font-family: var(--mono); color: var(--muted); }
 .perf-events .marker { color: var(--perf-marker); font-weight: 600; }
 .perf-events .gap { color: var(--perf-gap); }
+.perf-log-option { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; cursor: pointer; }
+.perf-log-option input { margin-top: 3px; }
+.perf-log-option strong { font-weight: 550; }
+.perf-log-option small { display: block; margin-top: 2px; font-size: 13px; color: var(--subtle); }
+.perf-detail-logs { margin: 20px 0; }
+.perf-log-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.perf-log-tools .perf-select { width: auto; }
+.perf-log-tools input[type="search"] { flex: 1; min-width: 180px; min-height: 44px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--input); color: var(--text); font: 15px var(--font); }
+.perf-log-follow { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--subtle); }
+.perf-log-list { list-style: none; margin: 0; padding: 6px; height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; background: var(--input); font: 12.5px/1.5 var(--mono); }
+.perf-log-list li[data-t] { display: grid; grid-template-columns: 84px 14px minmax(70px, 150px) minmax(0, 1fr); gap: 8px; padding: 1px 6px; border-radius: 4px; }
+.perf-log-list time { color: var(--muted); }
+.perf-log-tag { color: var(--subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perf-log-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.perf-log-list .perf-log-V, .perf-log-list .perf-log-D { color: var(--subtle); }
+.perf-log-list .perf-log-W { color: #97652f; }
+.perf-log-list .perf-log-E, .perf-log-list .perf-log-F { color: #ac523a; }
+body.dark .perf-log-list .perf-log-W { color: #e8c297; }
+body.dark .perf-log-list .perf-log-E, body.dark .perf-log-list .perf-log-F { color: #f0ae97; }
+.perf-log-list .system .perf-log-tag { font-style: italic; }
+.perf-log-list .near { background: var(--soft); }
 .perf-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .perf-filters label { display: grid; gap: 6px; font-size: 13px; color: var(--subtle); }
 .perf-detail-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -6,7 +6,7 @@ import { createAndroidAdapter } from './android-adapter.mjs';
 import { createMockAdapter } from './mock-adapter.mjs';
 import { perfError, errorBody } from './errors.mjs';
 import { validSerial } from '../tools.mjs';
-import { sessionToCSV, sessionToJSON, safeFileName } from '../../public/perf-tools.js';
+import { sessionToCSV, sessionToJSON, safeFileName, filterLogs, logsToText, LOG_LEVELS } from '../../public/perf-tools.js';
 
 export const validBundleId = value => typeof value === 'string' && value.length <= 255 && /^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+$/.test(value);
 export const PERF_LIMITS = { intervalMs: [500, 10000], reconnectTimeoutMs: [5000, 120000] };
@@ -62,7 +62,20 @@ export async function createPerfService({ dataDir, getSettings, env = process.en
     const name = `${safeFileName(meta.bundleId)}-${safeFileName(meta.startedAt?.replace(/[:.]/g, '-'))}`;
     if (format === 'csv') return { type: 'text/csv; charset=utf-8', name: `${name}.csv`, body: '\uFEFF' + sessionToCSV(data) };
     if (format === 'json') return { type: 'application/json; charset=utf-8', name: `${name}.json`, body: sessionToJSON({ meta, summary: meta.summary || {}, samples: data.samples, events: data.events }) };
+    if (format === 'log') return { type: 'text/plain; charset=utf-8', name: `${name}.log`, body: '\uFEFF' + logsToText(await storage.readLogs(id)) };
     throw perfError('INVALID_INPUT', 'Định dạng xuất không hợp lệ.');
+  }
+
+  /** One page of saved logs. `at` opens the page around a moment of the recording. */
+  async function sessionLogs(query) {
+    const level = query('level') || 'V', limit = 500;
+    if (!LOG_LEVELS.includes(level)) throw perfError('INVALID_INPUT', 'Mức log không hợp lệ.');
+    const all = await storage.readLogs(sessionParam(query('id')));
+    const matched = filterLogs(all, { level, text: (query('q') || '').slice(0, 200) });
+    let offset = Math.max(0, Math.floor(Number(query('offset')) || 0));
+    const at = query('at') === null ? NaN : Number(query('at'));
+    if (Number.isFinite(at)) { const index = matched.findIndex(item => item.elapsedMs >= at); offset = Math.max(0, (index < 0 ? matched.length : index) - limit / 2); }
+    return { total: all.length, matched: matched.length, offset, limit, items: matched.slice(offset, offset + limit) };
   }
 
   /** Handles /api/perf/*. Returns false when the route is not a perf route. */
@@ -78,19 +91,20 @@ export async function createPerfService({ dataDir, getSettings, env = process.en
       if (req.method === 'POST' && route === '/start') {
         const input = await body(req);
         adapterFor(input.platform);
-        return send(200, await sessions.start({ platform: input.platform, deviceId: deviceParam(input.device), bundleId: bundleParam(input.bundle), note: input.note ?? '' }));
+        return send(200, await sessions.start({ platform: input.platform, deviceId: deviceParam(input.device), bundleId: bundleParam(input.bundle), note: input.note ?? '', logs: input.logs === true }));
       }
       if (req.method === 'POST' && route === '/stop') { const ended = await sessions.stop(); return send(200, { session: ended && publicMeta(ended) }); }
       if (req.method === 'POST' && route === '/marker') { const input = await body(req); return send(200, sessions.marker(input.label)); }
       if (req.method === 'GET' && route === '/live') {
         const after = Number(query('after')) || 0, afterEvent = Number(query('afterEvent')) || 0;
-        return send(200, sessions.snapshot(Math.max(0, after), Math.max(0, afterEvent)));
+        return send(200, sessions.snapshot(Math.max(0, after), Math.max(0, afterEvent), Math.max(0, Number(query('afterLog')) || 0)));
       }
       if (req.method === 'GET' && route === '/sessions') return send(200, { sessions: (await storage.list()).map(meta => publicMeta(meta)) });
       if (req.method === 'GET' && route === '/session') {
         const data = await storage.read(sessionParam(query('id')));
         return send(200, { meta: publicMeta(data.meta), samples: data.samples, events: data.events });
       }
+      if (req.method === 'GET' && route === '/logs') return send(200, await sessionLogs(query));
       if (req.method === 'DELETE' && route === '/session') {
         const id = sessionParam(query('id'));
         if (sessions.isRecording(id)) throw perfError('SESSION_RUNNING', 'Không thể xóa phiên đang ghi. Dừng phiên trước.');

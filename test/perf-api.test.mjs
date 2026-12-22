@@ -26,7 +26,7 @@ async function startServer(t, env = {}) {
 
 test('perf API: record with the mock adapter, mark, stop, export and delete', { timeout: 30000 }, async t => {
   const { base, call, temp } = await startServer(t);
-  for (const file of ['/perf-tools.js', '/perf-ui.js', '/perf-chart.js']) assert.equal((await fetch(base + file)).status, 200, file);
+  for (const file of ['/perf-tools.js', '/perf-ui.js', '/perf-chart.js', '/perf-logs.js']) assert.equal((await fetch(base + file)).status, 200, file);
   const page = await fetch(base).then(r => r.text());
   assert.match(page, /Check performance/);
   // Android Monitor and Check performance sit together under the Analysis group in the sidebar.

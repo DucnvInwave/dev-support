@@ -5,6 +5,7 @@ import {
   parseAdbDevices, parseGetprop, parsePackages, parsePidof, parsePackageVersion, parseProcStat, parseCpuTotal, cpuPercent,
   parseMeminfoPss, parseBattery, parseThermalStatus, parseGpuBusy, layerCandidates, layerActivity, isAdLayer, parseLatency, framesSince, classifyAdbError
 } from './android-parse.mjs';
+import { parseLogcatLine, createLogcatFilter, createResumeGuard, followLog } from './logs.mjs';
 
 const RUN_TIMEOUT = 20000;
 const FIRST_SAMPLE_TIMEOUT = 20000;
@@ -132,6 +133,39 @@ export function createAndroidAdapter({ getSettings, tools: findTools = resolveTo
       if (!apps.has(bundleId)) apps.set(bundleId, parsePackageVersion((await shell(id, `dumpsys package ${bundleId} | grep -m2 -e versionName -e versionCode`).catch(() => ({ stdout: '' }))).stdout));
       const info = apps.get(bundleId);
       return { pid: pids[0], name: bundleId, version: info.version, build: info.build };
+    },
+
+    /**
+     * Follow logcat for this app from now on. Returns at once; problems go to onError and are retried.
+     * Phone and computer clocks differ, so entries are moved to computer time before they are reported.
+     */
+    startLogs({ deviceId, bundleId, pid }, { onLog, onError, onResume }) {
+      const id = serial(deviceId), keep = createLogcatFilter({ bundleId, pid }), guard = createResumeGuard();
+      let offset = null, since = 0;
+      return followLog({
+        async open() {
+          const adb = await adbPath();
+          if (offset === null) {
+            const before = Date.now();
+            const result = await exec(adb, ['-s', id, 'shell', 'echo ${EPOCHREALTIME:-$(date +%s)}'], 10000);
+            const seconds = /^\d+(?:[.,]\d+)?/.exec(result.stdout.trim())?.[0];
+            if (result.code !== 0 || !seconds) throw fail(result);
+            // `date +%s` drops the fraction: assume the middle of that second.
+            since = Math.round(Number(seconds.replace(',', '.')) * 1000) + (/[.,]/.test(seconds) ? 0 : 500);
+            offset = (before + Date.now()) / 2 - since;
+          }
+          guard.resume();
+          return launch(adb, ['-s', id, 'logcat', '-v', 'threadtime', '-v', 'epoch', '-T', ((guard.last || since) / 1000).toFixed(3)]);
+        },
+        onLine(line) {
+          const entry = parseLogcatLine(line);
+          if (!entry) return false;
+          if (!guard.accept(entry.epochMs, line)) return true;
+          for (const { epochMs, ...log } of keep(entry)) onLog({ ...log, at: epochMs + offset });
+          return true;
+        },
+        classify: classifyAdbError, onError, onResume
+      });
     },
 
     async startStreams({ deviceId, bundleId, pid, intervalMs }, { onSample, onEvent }) {

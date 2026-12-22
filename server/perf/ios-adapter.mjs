@@ -3,6 +3,7 @@ import { commandEnvironment } from '../tools.mjs';
 import { checkIosTools } from './ios-tools.mjs';
 import { perfError } from './errors.mjs';
 import { validUdid, parseDevices, parseApps, parsePid, parseBool, parseSysmonLine, parseGraphicsLine, parseBatteryLine, classifyError } from './ios-parse.mjs';
+import { parseSyslogLine, createResumeGuard, followLog } from './logs.mjs';
 
 const RUN_TIMEOUT = 30000;
 // iOS 17+ opens a userspace tunnel on every developer command (~6 s measured), so streams
@@ -124,6 +125,42 @@ export function createIosAdapter({ getSettings, check = checkIosTools }) {
       if (!pid) throw perfError('APP_NOT_RUNNING', 'Ứng dụng chưa chạy trên thiết bị. Mở ứng dụng rồi bấm Kiểm tra lại.', { retryable: true });
       const app = apps.get(bundleId);
       return { pid, name: app?.name || '', version: app?.version || '', build: app?.build || '' };
+    },
+
+    /**
+     * Follow the app's os_log entries. Only this PID is requested: the whole-device log is far too busy.
+     * Returns at once; problems go to onError and are retried.
+     */
+    startLogs({ deviceId, pid }, { onLog, onError, onResume }) {
+      const id = udid(deviceId), guard = createResumeGuard();
+      let offset = null;
+      return followLog({
+        async open() {
+          const tool = await invocation();
+          if (offset === null) {
+            const info = await run(tool, ['lockdown', 'info', '--udid', id]);
+            if (info.code !== 0) throw fail(info);
+            const seconds = Number(/"TimeIntervalSince1970":\s*([\d.]+)/.exec(info.stdout)?.[1]);
+            const difference = seconds ? Date.now() - seconds * 1000 : 0;
+            // Starting Python takes a second or two, so a small difference is noise, not clock skew.
+            offset = Math.abs(difference) < 3000 ? 0 : difference;
+          }
+          guard.resume();
+          return launch(tool, ['syslog', 'live', '--udid', id, '--pid', String(pid), '--format', 'json']);
+        },
+        onLine(line) {
+          const entry = parseSyslogLine(line, pid);
+          if (!entry) return false;
+          if (!guard.accept(entry.epochMs, line)) return true;
+          const { epochMs, ...log } = entry;
+          onLog({ ...log, at: epochMs + offset });
+          return true;
+        },
+        classify: stderr => /No such option|No such command/i.test(stderr)
+          ? { code: 'TOOLS_OUTDATED', fatal: true, message: 'pymobiledevice3 trên máy này quá cũ để đọc log. Cập nhật bằng lệnh: python -m pip install -U pymobiledevice3' }
+          : classifyError(stderr),
+        onError, onResume
+      });
     },
 
     async startStreams({ deviceId, pid, intervalMs }, { onSample, onEvent }) {

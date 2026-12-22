@@ -26,6 +26,18 @@ export function createMockAdapter({ gaps = false } = {}) {
       if (!running || bundleId !== 'com.amanotes.pamadancingroad') throw perfError('APP_NOT_RUNNING', 'Ứng dụng chưa chạy trên thiết bị. Mở ứng dụng rồi bấm Kiểm tra lại.', { retryable: true });
       return { pid, name: 'Dancing Road (mock)', version: '1.0.0', build: '100' };
     },
+    startLogs({ pid: target, bundleId }, { onLog }) {
+      let count = 0;
+      const timer = setInterval(() => {
+        count++;
+        const line = (level, tag, message, extra = {}) => onLog({ at: Date.now(), pid: target, tid: target, level, tag, message, ...extra });
+        line('I', 'Unity', `[mock] Frame tick ${count}`);
+        if (count % 5 === 0) line('W', 'Unity', '[mock] Texture memory over budget');
+        if (count % 12 === 0) line('E', 'Unity', '[mock] NullReferenceException: Object reference not set\n  at Mock.Player.Update ()');
+        if (count % 20 === 0) line('I', 'ActivityManager', `[mock] Displayed ${bundleId}`, { system: true, pid: 1000 });
+      }, 500);
+      return { async stop() { clearInterval(timer); } };
+    },
     async startStreams({ pid: target, intervalMs }, { onSample, onEvent = () => {} }) {
       const started = Date.now();
       onEvent({ type: 'battery.charging', charging: false });

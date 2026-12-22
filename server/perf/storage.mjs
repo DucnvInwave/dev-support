@@ -53,6 +53,9 @@ export function createPerfStorage(root) {
       if (samples.length) await appendFile(path.join(dir, 'samples.ndjson'), samples.map(item => JSON.stringify(item)).join('\n') + '\n');
       if (events.length) await appendFile(path.join(dir, 'events.ndjson'), events.map(item => JSON.stringify(item)).join('\n') + '\n');
     },
+    /** Logs live in their own file: they can be large and never travel with samples and events. */
+    async appendLogs(id, logs) { if (logs.length) await appendFile(path.join(dirOf(id), 'logs.ndjson'), logs.map(item => JSON.stringify(item)).join('\n') + '\n'); },
+    async readLogs(id) { await readMeta(id); return (await readLines(path.join(dirOf(id), 'logs.ndjson'))).sort((a, b) => a.elapsedMs - b.elapsedMs || a.id - b.id); },
     async read(id) {
       const dir = dirOf(id), meta = await readMeta(id);
       return { meta, samples: await readLines(path.join(dir, 'samples.ndjson')), events: await readLines(path.join(dir, 'events.ndjson')) };

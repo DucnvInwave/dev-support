@@ -161,6 +161,14 @@ Mở **Check performance** trong nhóm **Analysis** ở menu bên trái (cùng n
 
 **Lưu trữ và xuất file:** mỗi phiên là một thư mục trong `perf-sessions/` của thư mục dữ liệu Devkit (`.local/` khi chạy mã nguồn; trên bản Electron bấm **Mở thư mục dữ liệu** trong Cài đặt). Phiên đang ghi khi Devkit bị tắt đột ngột được đánh dấu **Gián đoạn** ở lần mở sau, giữ các mẫu đã ghi. CSV dạng long format (mỗi dòng một mẫu hoặc một sự kiện, UTF-8 có BOM để Excel đọc tiếng Việt), chống chèn công thức trong marker/ghi chú. JSON có `schemaVersion`, metadata, summary, events, samples. File xuất không chứa UDID/serial đầy đủ. Chu kỳ lấy mẫu (500–10000 ms) và thời gian chờ kết nối lại (5000–120000 ms) chỉnh trong **Cài đặt**.
 
+**Log ứng dụng (tùy chọn):** tick **Ghi log của ứng dụng** trước khi bấm Bắt đầu đo. Mặc định tắt.
+
+- Android dùng `adb logcat`: gồm log của game và các dòng hệ thống nói về game (ANR, bị kill do thiếu RAM, native crash). iOS dùng `pymobiledevice3 syslog live`: chỉ gồm log do process của game ghi, không có báo cáo crash hay lý do bị hệ thống kill.
+- Log khớp thời gian với biểu đồ: bấm vào một điểm trên biểu đồ để xem log lúc đó. Có lọc theo mức và tìm theo nội dung.
+- Khi app thoát, Devkit đọc thêm khoảng 2,5 giây để giữ được log crash. Mỗi phiên lưu 100.000 dòng đầu và 2.000 dòng cuối.
+- Lỗi khi đọc log không làm dừng phiên đo. Game phải tự ghi log thì mới có dữ liệu; bản build đã tắt `Debug.Log` sẽ có rất ít dòng.
+- Log lưu ở `logs.ndjson` trong thư mục phiên, có thể chứa token hoặc user ID. CSV/JSON và MCP không kèm nội dung log; muốn gửi đi thì dùng nút **Xuất log** và tự kiểm tra trước.
+
 **Chế độ mô phỏng cho phát triển/QA:** chạy với biến môi trường `DEVKIT_PERF_MOCK=1` (thêm `gaps` để giả lập mất dữ liệu 8 giây mỗi phút) để có một thiết bị **Mô phỏng (mock)**. Dữ liệu mock luôn được gắn nhãn rõ và không xuất hiện khi chạy bình thường.
 
 ```powershell
