@@ -2,6 +2,8 @@
 
 Website local dành cho developer và QC, hỗ trợ Firebase DebugView, upload Crashlytics native symbols và mở Android Device Monitor. Giao diện tiếng Việt, responsive, có tìm kiếm Ctrl+K, sáng/tối, lịch sử thao tác và log thực thi.
 
+![Trang Tổng quan của Devkit](docs/images/overview.png)
+
 ## Cài đặt nhanh
 
 | Hệ điều hành | Cách cài |
@@ -62,6 +64,8 @@ Thanh tiến độ thể hiện bước chuyển file đến backend. Quá trìn
 
 ## Đọc & định dạng JSON
 
+![JSON Formatter với nội dung gốc, bản định dạng và cây thông tin](docs/images/json-formatter.png)
+
 Mở **Đọc & định dạng JSON** từ menu hoặc trang Tổng quan. Không gian làm việc gồm 3 cột: nội dung gốc, JSON đã định dạng và cây thông tin dễ đọc. Trên màn hình nhỏ, các cột tự xuống hàng.
 
 - Dán nội dung, mở file hoặc kéo thả một file JSON tối đa **5 MB**. Có ví dụ Dancing Road để dùng thử.
@@ -79,6 +83,8 @@ Sau khi cập nhật phiên bản có công cụ JSON, khởi động lại back
 
 ## Xem bảng CSV
 
+![CSV Viewer hiển thị bảng dữ liệu ví dụ](docs/images/csv-viewer.png)
+
 Mở **Xem bảng CSV** từ menu hoặc trang Tổng quan. Chọn/kéo thả file `.csv`, `.tsv`, hoặc mở **Dán nội dung CSV** rồi nhấn **Xem bảng**. Có ví dụ Dancing Road để dùng thử.
 
 - Nhận diện tự động dấu phẩy, chấm phẩy, tab hoặc gạch đứng; có thể chọn lại bằng tay. Đọc được dòng `sep=;` của Excel, dấu ngoặc kép kép và ô có xuống dòng.
@@ -92,6 +98,8 @@ Mở **Xem bảng CSV** từ menu hoặc trang Tổng quan. Chọn/kéo thả fi
 Sau khi cập nhật tính năng CSV, khởi động lại Node một lần để nạp các đường dẫn module mới, rồi tải lại trình duyệt.
 
 ## Config Editor (Claude & Codex)
+
+![Config Editor đang mở settings.json của Claude Code](docs/images/config-editor.png)
 
 Mở **Config Editor** từ menu để sửa trực tiếp các file cấu hình trên máy đang chạy Devkit (chỉ bản local):
 
@@ -120,6 +128,12 @@ Mở **RC Sandbox** từ menu để soạn thử condition và A/B test Remote C
 - Giao diện nằm trong `public/rc-sandbox/`, được chép từ trang QC bằng `npm run sync:rc` (đừng sửa tay các file đó). Biến môi trường `DEVKIT_RC_API` đổi máy chủ QC khi cần thử.
 
 ## Check performance (iOS & Android)
+
+![Đo hiệu năng trực tiếp: CPU, bộ nhớ, FPS, GPU và nhiệt độ pin](docs/images/perf-live.png)
+
+![Báo cáo phiên đo đã lưu với nhận xét nhanh, bảng tóm tắt và biểu đồ](docs/images/perf-report.png)
+
+*Ảnh minh họa dùng dữ liệu của chế độ mô phỏng, không phải số đo trên máy thật.*
 
 Mở **Check performance** trong nhóm **Analysis** ở menu bên trái (cùng nhóm với Android Monitor) hoặc từ trang Tổng quan. Công cụ đo CPU, bộ nhớ và FPS của game trên thiết bị thật qua cáp USB, không cần mở Xcode, không cần jailbreak. Các bước: chọn thiết bị → kiểm tra điều kiện → chọn ứng dụng đang chạy → **Bắt đầu đo** → thêm marker (Start Gameplay, Load Scene, Show Ads, Return Home, Background hoặc Custom) → **Dừng và lưu** → xem tóm tắt, xuất CSV/JSON.
 
@@ -177,6 +191,8 @@ npm start
 ```
 
 ## MCP cho Claude Code và Codex
+
+![Trang MCP Server với quyền và lệnh kết nối](docs/images/mcp-server.png)
 
 Devkit có sẵn MCP server để agent AI trên **cùng máy** (Claude Code, Codex) xem thiết bị, bật Firebase DebugView, đo hiệu năng và đọc lịch sử thao tác. MCP chỉ chạy khi Devkit đang mở và dùng chung trạng thái với giao diện. Ví dụ: phiên đo do agent bắt đầu cũng hiện trong **Check performance**.
 
